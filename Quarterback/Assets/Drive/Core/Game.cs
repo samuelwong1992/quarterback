@@ -33,7 +33,7 @@ namespace Quarterback
         public Pass Kind { get; private set; }
         readonly Random random;
         V landing, velocity;
-        double arrival;
+        double simulated, arrival;
         float arc;
         readonly float[] closest = new float[6], reachHeight = new float[6];
 
@@ -55,7 +55,7 @@ namespace Quarterback
             Height = 2;
             Throw = new Gesture();
             for (int i = 0; i < closest.Length; i++) closest[i] = float.PositiveInfinity;
-            Time = 0;
+            simulated = Time = 0;
             State = Phase.Ready;
         }
 
@@ -89,9 +89,7 @@ namespace Quarterback
         // Input System event times and realtimeSinceStartup use the same time base.
         public void AdvanceTo(double timestamp)
         {
-            if (State != Phase.Live && State != Phase.Flight && State != Phase.Run) return;
-            double elapsed = timestamp - snappedAt;
-            if (elapsed > Time) Advance(elapsed - Time);
+            AdvanceUntil(timestamp - snappedAt);
         }
 
         public void Continue() { State = Drive.Over ? Phase.Result : Phase.Playbook; }
@@ -112,12 +110,12 @@ namespace Quarterback
             for (int i = 0; i < 18; i++)
             {
                 float mid = (lo + hi) / 2;
-                V point = route.At((float)Time + mid);
+                V point = route.At((float)simulated + mid);
                 if (V.Distance(QB, point) > speed * mid) lo = mid;
                 else hi = mid;
             }
-            landing = route.At((float)Time + hi);
-            arrival = Time + hi;
+            landing = route.At((float)simulated + hi);
+            arrival = simulated + hi;
             arc = Math.Min(1, hi) * (Kind == Pass.Bullet ? .65f : Kind == Pass.Touch ? 3 : 7);
             State = Phase.Flight;
         }
@@ -132,7 +130,7 @@ namespace Quarterback
 
         void Flight()
         {
-            float t = (float)((Time - Throw.Release) / (arrival - Throw.Release));
+            float t = (float)((simulated - Throw.Release) / (arrival - Throw.Release));
             Ball = V.Lerp(QB, landing, t);
             Height = 2 - .55f * t + 4 * arc * t * (1 - t);
             for (int i = 0; i < closest.Length; i++)
@@ -142,17 +140,17 @@ namespace Quarterback
                 {
                     closest[i] = distance;
                     reachHeight[i] = Height;
-                    if (Time < arrival) continue;
+                    if (simulated < arrival) continue;
                 }
                 if (closest[i] > 1.05f || closest[i] < 0) continue;
                 Outcome? hit = Contest(closest[i], reachHeight[i], random.NextDouble());
                 closest[i] = -1;
                 if (hit.HasValue) { Finish(hit.Value); return; }
             }
-            if (Time < arrival) return;
+            if (simulated < arrival) return;
             if (random.NextDouble() < DropChance) { Finish(Outcome.Drop); return; }
             Route route = Routes[Throw.Target];
-            velocity = (landing - route.At((float)Time - .1f)) * 10;
+            velocity = (landing - route.At((float)simulated - .1f)) * 10;
             State = Phase.Run;
             Run(0);
         }
@@ -179,21 +177,31 @@ namespace Quarterback
                 if (V.Distance(Ball, defender) <= 1.25f) { Finish(Outcome.Tackle, Ball.Y); return; }
         }
 
-        public void Advance(double seconds)
+        public void Advance(double seconds) => AdvanceUntil(Time + seconds);
+
+        void AdvanceUntil(double end)
         {
-            double end = Time + seconds;
-            while (Time < end && (State == Phase.Live || State == Phase.Flight || State == Phase.Run))
+            if (end <= Time) return;
+            // Keep the input clock exact. Integrate on fixed ticks, splitting only at
+            // football events. Rendering a frame must never add a defender attempt.
+            while (State == Phase.Live || State == Phase.Flight || State == Phase.Run)
             {
-                double limit = State == Phase.Live ? Throw.Deadline : State == Phase.Flight ? arrival : end;
-                double next = Math.Min(Time + 1.0 / 120, Math.Min(end, limit));
-                float dt = (float)(next - Time);
-                Time = next;
+                double limit = State == Phase.Live ? Throw.Deadline :
+                    State == Phase.Flight ? arrival : double.PositiveInfinity;
+                double next = Math.Min(simulated + 1.0 / 120, limit);
+                if (next > end)
+                {
+                    Time = end;
+                    return;
+                }
+                float dt = (float)(next - simulated);
+                simulated = Time = next;
                 for (int i = 0; i < 5; i++)
-                    if (State != Phase.Run || i != Throw.Target) Receivers[i] = Routes[i].At((float)Time);
+                    if (State != Phase.Run || i != Throw.Target) Receivers[i] = Routes[i].At((float)simulated);
                 Defense.Step(dt, Receivers, State, Ball, Throw.Target);
                 if (State == Phase.Run) Run(dt);
                 else if (State == Phase.Flight) Flight();
-                else if (Time >= limit)
+                else if (simulated >= limit)
                 {
                     if (Throw.Sack) Finish(Outcome.Sack);
                     else Launch();

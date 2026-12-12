@@ -35,8 +35,10 @@ namespace Quarterback
         {
             var matrix = GUI.matrix;
             Vector2 d = b-a;
-            GUIUtility.RotateAroundPivot(Mathf.Atan2(d.y,d.x)*Mathf.Rad2Deg,a);
-            Fill(new Rect(a.x,a.y-thickness/2,d.magnitude,thickness),color);
+            // Rotate in card space before applying the safe-area offset and scale.
+            var rotation = Quaternion.Euler(0,0,Mathf.Atan2(d.y,d.x)*Mathf.Rad2Deg);
+            GUI.matrix = matrix * Matrix4x4.TRS(a,rotation,Vector3.one);
+            Fill(new Rect(0,-thickness/2,d.magnitude,thickness),color);
             GUI.matrix = matrix;
         }
 

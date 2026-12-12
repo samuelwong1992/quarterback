@@ -245,7 +245,9 @@ namespace Quarterback
             Vector2 p = GuiPoint(screen);
             if (OnField && (down || up)) game.AdvanceTo(timestamp);
             // A tap intended for the old screen must never dismiss the new result.
-            if (down && game.State == shown) Press(id,p,timestamp);
+            // A receiver can be pressed just after Snap in the same input batch.
+            bool justSnapped = shown == Phase.Ready && game.State == Phase.Live;
+            if (down && (game.State == shown || justSnapped)) Press(id,p,timestamp);
             if (stickId == id)
             {
                 stick = Vector2.ClampMagnitude((p-Pad.center)/52,1);

@@ -172,9 +172,46 @@ namespace Quarterback
             }
         }
 
+        static Game Replay(int play, int shell, int receiver, int kind, int fps)
+        {
+            var game = new Game(1000*play + 100*shell + 10*receiver + kind);
+            game.Start();
+            game.Select(play, (Coverage)shell);
+            Check(game.Defense.Players.Length == 6, "coverage count");
+            game.Snap();
+
+            // Zero fps advances directly between input events. Otherwise insert
+            // display frames without moving the press, lift or second tap.
+            int frame = 1;
+            void Until(double time)
+            {
+                while (frame < time * fps && game.State != Phase.Resolution)
+                    game.AdvanceTo(frame++ / (double)fps);
+                game.AdvanceTo(time);
+            }
+
+            Until(1.65);
+            game.Throw.Press(receiver, 1, game.Time, true);
+            if (kind < 2)
+            {
+                Until(1.70);
+                game.Throw.Lift(1);
+            }
+            if (kind == 1)
+            {
+                Until(1.75);
+                game.Throw.Press(receiver, 1, game.Time, true);
+            }
+            Until(22);
+            Check(game.State == Phase.Resolution && (int)game.Kind == kind,
+                $"play {play} shell {shell} receiver {receiver} pass {kind} fps {fps}");
+            return game;
+        }
+
         static string Matrix()
         {
             int[] counts = new int[8];
+            int[] rates = { 30, 59, 60, 90, 120 };
             Check(Playbook.Names.Length == 10, "play count");
             for (int p = 0; p < 10; p++)
             {
@@ -201,17 +238,14 @@ namespace Quarterback
                 for (int r = 0; r < 5; r++)
                 for (int k = 0; k < 3; k++)
                 {
-                    Game game = new Game(1000*p + 100*c + 10*r + k);
-                    game.Start();
-                    game.Select(p, (Coverage)c);
-                    Check(game.Defense.Players.Length == 6, "coverage count");
-                    game.Snap();
-                    game.Advance(1.65);
-                    game.Throw.Press(r, 1, game.Time, true);
-                    if (k < 2) game.Throw.Lift(1);
-                    if (k == 1) game.Throw.Press(r, 1, game.Time + .1, true);
-                    game.Advance(22);
-                    Check(game.State == Phase.Resolution && (int)game.Kind == k, $"play {p} shell {c} receiver {r} pass {k}");
+                    Game game = Replay(p,c,r,k,0);
+                    foreach (int fps in rates)
+                    {
+                        Game replay = Replay(p,c,r,k,fps);
+                        Check(replay.Drive.Last == game.Drive.Last && replay.Drive.Down == game.Drive.Down &&
+                              replay.Drive.Spot == game.Drive.Spot && replay.Time == game.Time,
+                            $"frame-dependent result for play {p} shell {c} receiver {r} pass {k} fps {fps}");
+                    }
                     counts[(int)game.Drive.Last]++;
                 }
             }
@@ -228,7 +262,7 @@ namespace Quarterback
             Drives();
             VisibilityAndRoutes();
             EventTiming();
-            string message = "Passed. Outcomes in enum order: " + Matrix();
+            string message = "Passed 900 scenarios and 4500 frame-rate replays. Baseline outcomes in enum order: " + Matrix();
 #if UNITY_EDITOR
             UnityEngine.Debug.Log(message);
 #else
