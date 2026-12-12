@@ -51,14 +51,15 @@ namespace Quarterback
             g.Press(1, 7, 0, true);
             g.Lift(8);
             Check(g.Type == Pass.Bullet, "continuous hold");
+            Check(g.Release == .37, "370 ms windup");
             g.Lift(7);
             g.Press(2, 8, .1, true);
             Check(g.Type == Pass.Lob && g.Target == 1, "locked lob");
-            g.Press(1, 8, .44, false);
+            g.Press(1, 8, .369, false);
             Check(g.Type == Pass.Touch, "second held offscreen");
             g.Lift(8);
             Check(g.Type == Pass.Touch, "second lifted");
-            foreach (double time in new[]{4.549, 4.55, 4.551})
+            foreach (double time in new[]{4.629, 4.63, 4.631})
             {
                 var game = new Game(1);
                 game.Start();
@@ -67,7 +68,7 @@ namespace Quarterback
                 game.Advance(time);
                 game.Throw.Press(0, 0, time, true);
                 game.Advance(5.001 - time);
-                Check(time <= 4.55 ? game.State == Phase.Flight :
+                Check(time <= 4.63 ? game.State == Phase.Flight :
                     game.State == Phase.Resolution && game.Drive.Last == Outcome.Sack, "deadline " + time);
             }
             Check(Game.Contest(.1f, 3, 0) == null && Game.Contest(.1f, 2, 0) == Outcome.Interception &&
@@ -83,7 +84,7 @@ namespace Quarterback
             {
                 game.Select(1);
                 game.Snap();
-                game.Advance(3.5);
+                game.Advance(3.95 - Gesture.Windup);
                 game.Throw.Press(0, 1, game.Time, true);
                 game.Advance(22);
                 Check(game.State == Phase.Resolution, "play result");
@@ -111,7 +112,7 @@ namespace Quarterback
                 if (!backedUp)
                     game.Routes[2] = new Route(Movement.Receiver, Ending.Flat, 20, 19, new Vector2(26.16f, 0));
                 game.Snap();
-                game.Advance(backedUp ? 1.2 : .018);
+                game.Advance((backedUp ? 1.65 : .468) - Gesture.Windup);
                 game.Throw.Press(2, 1, game.Time, true);
                 game.Advance(22);
                 Check(game.Drive.Last == (backedUp ? Outcome.Safety : Outcome.Sideline),
@@ -253,7 +254,7 @@ namespace Quarterback
                 // Choose a desired arrival independently and solve backwards for the input.
                 double arrival = route.BreakTime+offset+.000137;
                 double press = arrival - Vector2.Distance(g.QB,route.At((float)arrival))/speed - Gesture.Windup;
-                Check(press > 0 && press < 4.55, "legal press");
+                Check(press > 0 && press < 4.63, "legal press");
                 g.Snap();
                 g.Advance(press);
                 g.Throw.Press(2,1,g.Time,true);
@@ -272,7 +273,7 @@ namespace Quarterback
             curl.Select(6,Coverage.Zero);
             for (int i = 0; i < 6; i++) curl.Defense.Players[i] = new Vector2(0,-100);
             curl.Snap();
-            curl.AdvanceTo(1.1123);
+            curl.AdvanceTo(1.5623 - Gesture.Windup);
             curl.Throw.Press(0,1,curl.Time,true);
             curl.Throw.Lift(1);
             Route plan = curl.Routes[0];
@@ -373,7 +374,7 @@ namespace Quarterback
                 g.Start();
                 g.Select(1);
                 g.Snap(snap);
-                g.AdvanceTo(snap + 4.55);
+                g.AdvanceTo(snap + 4.63);
                 g.Throw.Press(0,1,g.Time,true);
                 // A frame spanning the deadline contains a lift and possibly a second tap.
                 g.AdvanceTo(snap + 4.99);

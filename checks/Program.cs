@@ -42,7 +42,7 @@ foreach (var (play, receiver, shell, depth) in new[] {
 }
 
 var caught = new bool[10,5];
-foreach (double press in new[]{ .25,.85,1.65,2.45,4.55 })
+foreach (double press in new[]{ .25,.85,1.65,2.45,4.55,Gesture.Clock-Gesture.Windup })
 {
     int[] outcomes = new int[8];
     double yards = 0;

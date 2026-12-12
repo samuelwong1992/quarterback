@@ -48,11 +48,11 @@ Players can select motion or an on-screen joystick-like look control, including 
 - Five receiver buttons: 1 and 2 at bottom left, 3, 4, and 5 at bottom right.
 - Each receiver has a visible number above their head matching their button.
 - A receiver's button lights up when that receiver is visible in the viewport; otherwise it is disabled. The precise visibility test remains open.
-- A throw releases 0.45 seconds after the initial press of a receiver button. If the first press is held continuously for the entire window, it is a bullet. If the first press is released and the button is pressed a second time during the window, it is a touch pass, even if the second press is still held at release. If the first press is released and there is no second press in the window, it is a lob. If the sack clock reaches zero before the ball is released, the quarterback is sacked instead. Other input edge cases remain to be specified.
+- A throw releases 0.37 seconds after the initial press of a receiver button. If the first press is held continuously for the entire window, it is a bullet. If the first press is released and the button is pressed a second time during the window, it is a touch pass, even if the second press is still held at release. If the first press is released and there is no second press in the window, it is a lob. If the sack clock reaches zero before the ball is released, the quarterback is sacked instead. Other input edge cases remain to be specified.
 - Throw type determines ball speed and trajectory arc. Catch, interception, and bat-down outcomes depend on defender proximity and whether the selected throw is appropriate. When the ball passes over a defender, its height factors into whether that defender can intercept or bat it down. Exact calculations and balancing remain open.
 - Use a small amount of randomness. Open NFL-level receivers should rarely drop catchable passes; coverage and throw choice should matter more than random drops.
 - Aim automatically leads the selected moving receiver. The player's skill is reading the field and choosing the receiver and throw, not manually aiming.
-- A valid initial press commits the throw to that receiver even if they leave the viewport during the 0.45-second throwing motion; the sack clock still applies until release.
+- A valid initial press commits the throw to that receiver even if they leave the viewport during the 0.37-second throwing motion; the sack clock still applies until release.
 
 ## Football research: candidates, not final playbook
 
