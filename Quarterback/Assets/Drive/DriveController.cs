@@ -10,6 +10,28 @@ namespace Quarterback
     [RequireComponent(typeof(Camera))]
     public sealed partial class DriveController : MonoBehaviour
     {
+        // A fresh template scene or an older saved copy can have just a skybox camera.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void EnsureGameStarted()
+        {
+            var controller = FindAnyObjectByType<DriveController>();
+            if (controller != null)
+            {
+                controller.GetComponent<Camera>().enabled = true;
+                controller.enabled = true;
+                return;
+            }
+
+            var camera = Camera.main ?? FindAnyObjectByType<Camera>();
+            if (camera == null)
+            {
+                camera = new GameObject("Main Camera").AddComponent<Camera>();
+                camera.tag = "MainCamera";
+            }
+            camera.enabled = true;
+            camera.gameObject.AddComponent<DriveController>();
+        }
+
         readonly Game game = new Game(System.Environment.TickCount);
         readonly Queue<(double time, int id, Vector2 point, TouchPhase phase)> touches = new();
         readonly bool[] inView = new bool[5];
@@ -212,6 +234,10 @@ namespace Quarterback
         void Update()
         {
             safe = Screen.safeArea;
+            // Keep drawing and hit testing in the same coordinates during startup
+            // and rotation, even before the platform reports its safe area.
+            if (safe.height <= 0 || safe.width <= 0)
+                safe = new Rect(0, 0, Screen.width, Screen.height);
             if (safe.height <= 0 || safe.width <= 0) return;
             scale = Mathf.Min(safe.height/H,safe.width/690);
             width = safe.width/scale;
