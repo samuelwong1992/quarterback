@@ -140,7 +140,6 @@ namespace Quarterback
                     }
                     continue;
                 }
-                if (!visible[i] && target != i) continue;
                 if (target == i) Fill(new Rect(p.x-21,p.y-21,42,42),Color.white);
                 Box(new Rect(p.x-17,p.y-17,34,34),(i+1).ToString(),24,colors[i],Navy);
             }
@@ -179,7 +178,7 @@ namespace Quarterback
             if (ready || live)
                 for (int i = 0; i < 5; i++)
                 {
-                    bool enabled = target < 0 ? visible[i] : i == target;
+                    bool enabled = target < 0 ? eligible[i] : i == target;
                     if (i == target)
                     {
                         Rect r = Button(i);

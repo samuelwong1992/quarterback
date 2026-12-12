@@ -35,7 +35,7 @@ namespace Quarterback
         readonly Game game = new Game(System.Environment.TickCount);
         readonly Queue<(double time, int id, Vector2 point, TouchPhase phase)> touches = new();
         readonly bool[] inView = new bool[5];
-        readonly bool[] visible = new bool[5];
+        readonly bool[] eligible = new bool[5];
         readonly Vector2[] labels = new Vector2[5];
         Camera view;
         Field field;
@@ -207,8 +207,8 @@ namespace Quarterback
                 Vector3 screen = view.WorldToScreenPoint(body);
                 inView[i] = screen.z >= view.nearClipPlane && screen.z <= view.farClipPlane &&
                     safe.Contains((Vector2)screen);
-                visible[i] = inView[i] && !game.Screened(i);
-                if (!inView[i] || (!visible[i] && game.Throw.Target != i)) continue;
+                eligible[i] = inView[i] && !game.Screened(i);
+                if (!inView[i]) continue;
 
                 Vector2 label = GuiPoint(view.WorldToScreenPoint(body+Vector3.up*.87f));
                 label.x = Mathf.Clamp(label.x,22,width-22);
@@ -230,7 +230,7 @@ namespace Quarterback
         {
             for (int j = 0; j < count; j++)
             {
-                if (!visible[j] && !(inView[j] && game.Throw.Target == j)) continue;
+                if (!inView[j]) continue;
                 if (Mathf.Abs(labels[j].x-label.x) < 42 && Mathf.Abs(labels[j].y-label.y) < 42)
                     return true;
             }
@@ -331,7 +331,7 @@ namespace Quarterback
             else if (game.State == Phase.Ready && Snap.Contains(p)) game.Snap(timestamp);
             else if (game.State == Phase.Live)
                 for (int i = 0; i < 5; i++)
-                    if (Button(i).Contains(p)) game.Throw.Press(i,id,game.Time,visible[i]);
+                    if (Button(i).Contains(p)) game.Throw.Press(i,id,game.Time,eligible[i]);
         }
     }
 }
