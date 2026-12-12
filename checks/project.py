@@ -21,8 +21,19 @@ assert f"enabled: 1\n    path: Assets/Scenes/SampleScene.unity\n    guid: {guid(
 profile = (assets / "Settings/Build Profiles/iOS.asset").read_text()
 assert "m_OverrideGlobalSceneList: 0" in profile and "m_BuildTarget: 9" in profile
 data = scene.read_text()
-assert data.count(guid(drive / "DriveController.cs")) == 1
-assert "component: {fileID: 330585548}" in data and "--- !u!114 &330585548" in data
+objects = {key: body for key, body in re.findall(
+    r"^--- !u!\d+ &(\d+)\n(.*?)(?=^--- |\Z)", data, re.M | re.S)}
+camera_id, = [key for key, body in objects.items() if "m_TagString: MainCamera" in body]
+camera = objects[camera_id]
+assert "m_IsActive: 1" in camera
+components = [objects[key] for key in re.findall(r"component: \{fileID: (\d+)\}", camera)]
+controller_guid = guid(drive / "DriveController.cs")
+assert data.count(controller_guid) == 1
+view, = [body for body in components if body.startswith("Camera:")]
+controller, = [body for body in components if controller_guid in body]
+for component in (view, controller):
+    assert f"m_GameObject: {{fileID: {camera_id}}}" in component
+    assert "m_Enabled: 1" in component
 assert (drive / "Resources/Gridiron.shader").is_file()
 settings = (project / "ProjectSettings/ProjectSettings.asset").read_text()
 for key, value in {
