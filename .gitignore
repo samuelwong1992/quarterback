@@ -36,3 +36,5 @@ sysinfo.txt
 # OS files
 .DS_Store
 Thumbs.db
+!checks/DriveChecks.csproj
+checks/bin/
