@@ -11,6 +11,19 @@ namespace Quarterback
         public Series Drive { get; private set; }
         public Gesture Throw { get; private set; }
         public Defense Defense { get; private set; }
+        readonly Route[][] cards = new Route[Playbook.Names.Length][];
+        float cardSpot = float.NaN;
+
+        public Route[] Card(int play)
+        {
+            if (cardSpot != Drive.Spot)
+            {
+                cardSpot = Drive.Spot;
+                Array.Clear(cards, 0, cards.Length);
+            }
+            return cards[play] ??= Playbook.Build(play, cardSpot);
+        }
+
         public Route[] Routes { get; private set; }
         public readonly V[] Receivers = new V[5];
         public V QB { get; private set; }
@@ -35,7 +48,7 @@ namespace Quarterback
         public void Select(int play, Coverage? shell = null)
         {
             float spot = Drive.Spot;
-            Routes = Playbook.Build(play, spot);
+            Routes = Card(play);
             Defense = new Defense(shell ?? (Coverage)random.Next(6), spot);
             for (int i = 0; i < 5; i++) Receivers[i] = Routes[i].At(0);
             QB = Ball = new V(0, spot - 6);
@@ -46,7 +59,41 @@ namespace Quarterback
             State = Phase.Ready;
         }
 
-        public void Snap() { if (State == Phase.Ready) State = Phase.Live; }
+        public V Trench(bool defender) =>
+            QB + new V(.16f * (float)Math.Sin(Time * 9), defender ? 6.68f : 6);
+
+        public bool Screened(int receiver)
+        {
+            // The torso sightline stays within the players' full standing height.
+            V ray = Receivers[receiver] - QB;
+            bool Blocks(V player)
+            {
+                V offset = player - QB;
+                float t = V.Dot(offset, ray) / ray.LengthSquared();
+                return t > 0 && t < 1 && (offset - t * ray).LengthSquared() < .34f * .34f;
+            }
+            foreach (V defender in Defense.Players)
+                if (Blocks(defender)) return true;
+            return Blocks(Trench(false)) || Blocks(Trench(true));
+        }
+
+        double snappedAt;
+
+        public void Snap(double timestamp = 0)
+        {
+            if (State != Phase.Ready) return;
+            snappedAt = timestamp;
+            State = Phase.Live;
+        }
+
+        // Input System event times and realtimeSinceStartup use the same time base.
+        public void AdvanceTo(double timestamp)
+        {
+            if (State != Phase.Live && State != Phase.Flight && State != Phase.Run) return;
+            double elapsed = timestamp - snappedAt;
+            if (elapsed > Time) Advance(elapsed - Time);
+        }
+
         public void Continue() { State = Drive.Over ? Phase.Result : Phase.Playbook; }
 
         void Finish(Outcome outcome, float spot = 0)
@@ -110,10 +157,20 @@ namespace Quarterback
             Run(0);
         }
 
+        // Spot the runner at the sideline, even if one simulation step crosses
+        // both the boundary and the goal line. The first crossing decides the play.
+        public static V LimitRun(V from, V to)
+        {
+            if (Math.Abs(to.X) < Side) return to;
+            float edge = Math.Sign(to.X) * Side;
+            float t = (edge - from.X) / (to.X - from.X);
+            return new V(edge, from.Y + (to.Y - from.Y) * t);
+        }
+
         void Run(float dt)
         {
             velocity = V.Lerp(velocity, new V(0, 7.25f), Math.Min(1, dt * 2.4f));
-            Ball += velocity * dt;
+            Ball = LimitRun(Ball, Ball + velocity * dt);
             Height = 1.1f;
             Receivers[Throw.Target] = Ball;
             if (Math.Abs(Ball.X) >= Side) { Finish(Outcome.Sideline, Ball.Y); return; }

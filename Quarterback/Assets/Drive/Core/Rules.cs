@@ -59,11 +59,15 @@ namespace Quarterback
             {
                 Target = receiver;
                 Release = time + Windup;
+                // Subtracting absolute event timestamps can move a tie by a few nanoseconds.
+                if (Math.Abs(Release - Clock) < 1e-8) Release = Clock;
                 held = true;
                 finger = pointer;
             }
             else if (Target == receiver && !held) twice = true;
         }
+
+        public void CancelHold() => held = false;
 
         public void Lift(int pointer)
         {

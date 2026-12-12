@@ -10,7 +10,6 @@ namespace Quarterback
         static readonly Color Muted = new Color32(151,184,206,255);
         readonly Color[] colors = new Color[5];
         GUIStyle font;
-        Route[][] cards;
 
         static void Fill(Rect area, Color color)
         {
@@ -61,13 +60,15 @@ namespace Quarterback
                 Rect r = Card(i);
                 Fill(r,Panel);
                 Label(new Rect(r.x,r.y,r.width,43),Playbook.Names[i],r.width < 155 ? 16 : 20,Color.white);
-                float dx = (r.width-14)/53.34f;
-                Vector2 Map(System.Numerics.Vector2 v) => new Vector2(r.center.x+v.X*dx,r.yMax-31-(v.Y-20)*3.25f);
-                for (int k = 0; k <= 4; k++)
-                    Fill(new Rect(r.x+5,r.yMax-31-k*32.5f,r.width-10,1),new Color(1,1,1,.15f));
+                var routes = game.Card(i);
+                float dx = (r.width-14)/(2*Game.Side);
+                float dy = 136 / Mathf.Clamp(108-game.Drive.Spot, 20, 42);
+                Vector2 Map(System.Numerics.Vector2 v) => new Vector2(r.center.x+v.X*dx,r.yMax-31-(v.Y-game.Drive.Spot)*dy);
+                for (int k = 0; k*10*dy <= 137; k++)
+                    Fill(new Rect(r.x+5,r.yMax-31-k*10*dy,r.width-10,1),new Color(1,1,1,.15f));
                 for (int j = 0; j < 5; j++)
                 {
-                    var points = cards[i][j].Points;
+                    var points = routes[j].Points;
                     for (int k = 1; k < points.Length; k++)
                     {
                         Vector2 a = Map(points[k-1]), b = Map(points[k]);
@@ -124,7 +125,7 @@ namespace Quarterback
             for (int i = 0; i < 5; i++)
             {
                 Vector2 p = labels[i];
-                if (!visible[i])
+                if (!inView[i])
                 {
                     if (i == target)
                     {
@@ -134,6 +135,7 @@ namespace Quarterback
                     }
                     continue;
                 }
+                if (!visible[i] && target != i) continue;
                 if (target == i) Fill(new Rect(p.x-21,p.y-21,42,42),Color.white);
                 Box(new Rect(p.x-17,p.y-17,34,34),(i+1).ToString(),24,colors[i],Navy);
             }
@@ -146,7 +148,7 @@ namespace Quarterback
                     Fill(new Rect(p.x-5,p.y-5,10,10),new Color(1,.63f,.08f));
                 }
             }
-            Box(Mode,motion ? "MOTION" : "JOYSTICK",18,Panel,Color.white);
+            Box(Mode,motion ? "MOTION" : "JOYSTICK",18,Panel,SensorReady ? Color.white : Muted);
             Box(Center,"RECENTER",18,Panel,Color.white);
             if (!motion)
             {
@@ -189,8 +191,6 @@ namespace Quarterback
             {
                 font = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
                 for (int i = 0; i < 5; i++) ColorUtility.TryParseHtmlString("#"+Field.Ink[i],out colors[i]);
-                cards = new Route[10][];
-                for (int i = 0; i < 10; i++) cards[i] = Playbook.Build(i,20);
             }
             var previous = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(new Vector3(safe.xMin,Screen.height-safe.yMax,0),Quaternion.identity,new Vector3(scale,scale,1));

@@ -12,6 +12,9 @@ namespace Quarterback
 
         static void Rules()
         {
+            var corner = new Vector2(Game.Side - .01f, 99.98f);
+            Check(Game.LimitRun(corner,corner + new Vector2(.04f,.03f)).Y < 100, "sideline first");
+            Check(Game.LimitRun(corner,corner + new Vector2(.015f,.05f)).Y > 100, "goal first");
             Series s = new Series();
             Check(s.Spot == 20 && s.Down == 1 && s.Marker == 30, "start");
             s.Resolve(Outcome.Sack);
@@ -112,6 +115,63 @@ namespace Quarterback
             }
         }
 
+        static void VisibilityAndRoutes()
+        {
+            var g = new Game(1);
+            g.Start();
+            var original = g.Card(1);
+            g.Select(1, Coverage.One);
+            Check(ReferenceEquals(original,g.Routes), "card matches movement");
+            Check(!g.Screened(0), "defenders beyond target");
+            for (int i = 0; i < g.Defense.Players.Length; i++)
+            {
+                Vector2 position = g.Defense.Players[i];
+                g.Defense.Players[i] = Vector2.Lerp(g.QB,g.Receivers[0],.5f);
+                Check(g.Screened(0), "occlusion by defender " + i);
+                g.Defense.Players[i] = position;
+            }
+            g.Receivers[0] = g.QB + new Vector2(0,20);
+            Check(g.Screened(0), "center screens crossing route");
+
+            g.Drive.Resolve(Outcome.Tackle,99);
+            var compressed = g.Card(1);
+            Check(compressed != original && compressed[0].At(10).Y == 108, "goal line card");
+            g.Select(1, Coverage.Two);
+            Check(ReferenceEquals(compressed,g.Routes), "goal line movement matches card");
+            g.Snap();
+            g.Advance(.3);
+            Check(g.Defense.Players[4].Y > 106, "deep responsibility near goal");
+            var tampa = new Defense(Coverage.Tampa,20);
+            var two = new Defense(Coverage.Two,20);
+            foreach (Vector2 player in two.Players)
+                Check(Array.IndexOf(tampa.Players,player) >= 0, "two-high disguise");
+            Vector2[] empty = Array.Empty<Vector2>();
+            tampa.Step(1,empty,Phase.Live,Vector2.Zero,-1);
+            two.Step(1,empty,Phase.Live,Vector2.Zero,-1);
+            Check(tampa.Players[3].Y > two.Players[3].Y + 2, "Tampa middle drop");
+        }
+
+        static void EventTiming()
+        {
+            const double snap = 32000.125;
+            foreach (Pass kind in new[] {Pass.Lob, Pass.Touch, Pass.Bullet})
+            {
+                var g = new Game(1);
+                g.Start();
+                g.Select(1);
+                g.Snap(snap);
+                g.AdvanceTo(snap + 4.55);
+                g.Throw.Press(0,1,g.Time,true);
+                // A frame spanning the deadline contains a lift and possibly a second tap.
+                g.AdvanceTo(snap + 4.99);
+                if (kind != Pass.Bullet) g.Throw.Lift(1);
+                g.AdvanceTo(snap + 4.999);
+                if (kind == Pass.Touch) g.Throw.Press(0,2,g.Time,false);
+                g.AdvanceTo(snap + 5.01);
+                Check(g.State == Phase.Flight && g.Kind == kind, "timestamped " + kind);
+            }
+        }
+
         static string Matrix()
         {
             int[] counts = new int[8];
@@ -166,6 +226,8 @@ namespace Quarterback
             Rules();
             Throws();
             Drives();
+            VisibilityAndRoutes();
+            EventTiming();
             string message = "Passed. Outcomes in enum order: " + Matrix();
 #if UNITY_EDITOR
             UnityEngine.Debug.Log(message);

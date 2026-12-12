@@ -12,12 +12,13 @@ namespace Quarterback
         readonly float[] widths = new float[6];
         readonly bool man;
         readonly float line;
+        readonly bool[] deepZone = new bool[6];
 
         public Defense(Coverage shell, float spot)
         {
             line = spot;
             man = shell == Coverage.Zero || shell == Coverage.One;
-            V Point(float x, float depth) => new V(x, Math.Min(107, line + depth));
+            V Point(float x, float depth) => new V(x, Math.Min(107, spot + depth));
             void Row(int first, int count, float alignment, float depth)
             {
                 float width = Game.Side / count;
@@ -28,6 +29,7 @@ namespace Quarterback
                     Players[i] = Point(x, alignment);
                     zones[i] = Point(x, depth);
                     widths[i] = width;
+                    deepZone[i] = depth > 9;
                 }
             }
 
@@ -67,12 +69,12 @@ namespace Quarterback
         V ReadZone(int i, V[] targets)
         {
             V home = zones[i], aim = home;
-            bool deep = home.Y - line > 9;
+            bool deep = deepZone[i];
             float best = float.PositiveInfinity;
             foreach (V target in targets)
             {
                 if (Math.Abs(target.X - home.X) > widths[i] + 2) continue;
-                if (deep ? target.Y < home.Y - 9 : Math.Abs(target.Y - home.Y) > 7) continue;
+                if (deep ? target.Y < Math.Max(line + 4, home.Y - 9) : Math.Abs(target.Y - home.Y) > 7) continue;
                 float score = V.DistanceSquared(home, target);
                 if (score >= best) continue;
                 best = score;

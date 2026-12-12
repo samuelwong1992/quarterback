@@ -162,7 +162,7 @@ namespace Quarterback
             for (int i = 0; i < players.Length; i++)
             {
                 bool trench = i == 5 || i == 12;
-                Vector3 pos = trench ? World(game.QB) + new Vector3(.16f*Mathf.Sin((float)game.Time*9),0,i==5 ? 6 : 6.68f)
+                Vector3 pos = trench ? World(game.Trench(i == 12))
                     : World(i < 5 ? game.Receivers[i] : game.Defense.Players[i-6]);
                 var t = players[i];
                 bool moving = (pos-t.position).sqrMagnitude > .00001f && game.State != Phase.Ready;
