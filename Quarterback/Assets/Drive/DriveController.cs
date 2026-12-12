@@ -34,7 +34,7 @@ namespace Quarterback
 
         readonly Game game = new Game(System.Environment.TickCount);
         readonly Queue<(double time, int id, Vector2 point, TouchPhase phase)> touches = new();
-        readonly bool[] inView = new bool[5];
+        readonly Vector2[] edge = new Vector2[5];
         readonly bool[] eligible = new bool[5];
         readonly Vector2[] labels = new Vector2[5];
         Camera view;
@@ -64,18 +64,27 @@ namespace Quarterback
         Vector2 stick;
         const float HorizontalGain = 1.06f;
         float yaw, pitch, lastSensorYaw;
-        int playPage;
-        Rect PageTab(int page) => new Rect(12+page*108,12,102,56);
-        int PlayIndex(int slot) => playPage*Playbook.PageSize+slot;
+        readonly PlayPicker picker = new PlayPicker();
 
         Rect Action => new Rect(Mid-116, 370, 232, 66);
         Rect Mode => new Rect(8, 8, 132, 52);
         Rect Hand => new Rect(148, 8, 109, 52);
         Rect Center => new Rect(width-140, 8, 132, 52);
-        Rect Pad => new Rect(right ? width-144 : 20, 290, 124, 124);
-        Rect Snap => new Rect(Mid-76, 449, 152, 74);
-        Rect Button(int i) => new Rect(i < 2 ? 10+i*82 : width-86-(4-i)*82, 449, 76, 74);
-        Rect Card(int i) => new Rect(12 + i%5*((width-16)/5), 86+i/5*223, (width-16)/5-8, 213);
+        Rect Pad => new Rect(right ? width-144 : 20, 280, 124, 124);
+        const float ButtonPitch = 106;
+        Rect Snap => new Rect(Mathf.Min(Mid-66,width-464), 438, 132, 80);
+        Rect Button(int i) => new Rect(i < 2 ? 8+i*ButtonPitch : width-108-(4-i)*ButtonPitch, 430, 100, 96);
+        Rect PassHit(int i)
+        {
+            Rect button = Button(i);
+            return new Rect(button.x-3,button.y-6,ButtonPitch,112);
+        }
+        Rect Card(int slot)
+        {
+            float pitch = (width-22)/PlayPicker.Columns;
+            return new Rect(10+slot%PlayPicker.Columns*pitch,
+                slot/PlayPicker.Columns*PlayPicker.RowHeight-picker.Offset, pitch-10, PlayPicker.RowHeight-10);
+        }
 
         void OnEnable()
         {
@@ -90,6 +99,7 @@ namespace Quarterback
             FingerTouch.onFingerDown -= RecordTouch;
             FingerTouch.onFingerMove -= RecordTouch;
             FingerTouch.onFingerUp -= RecordTouch;
+            picker.Cancel();
             touches.Clear();
             EnhancedTouchSupport.Disable();
             if (sensor != null && sensor.added) InputSystem.DisableDevice(sensor);
@@ -108,6 +118,7 @@ namespace Quarterback
             if (!paused) sensorStarted = Time.realtimeSinceStartupAsDouble;
             if (paused)
             {
+                picker.Cancel();
                 touches.Clear();
                 if (game.State == Phase.Live) game.Throw.CancelHold();
             }
@@ -118,7 +129,9 @@ namespace Quarterback
         {
             Application.targetFrameRate = 60;
             view = GetComponent<Camera>();
-            view.clearFlags = CameraClearFlags.SolidColor;
+            view.clearFlags = CameraClearFlags.Skybox;
+            if (!view.TryGetComponent<Skybox>(out var sky)) sky = view.gameObject.AddComponent<Skybox>();
+            sky.material = new Material(Resources.Load<Shader>("Daylight"));
             view.backgroundColor = new Color(.42f,.74f,.91f);
             view.fieldOfView = 68;
             view.nearClipPlane = .08f;
@@ -205,22 +218,32 @@ namespace Quarterback
             {
                 Vector3 body = Field.World(game.Receivers[i],1.4f);
                 Vector3 screen = view.WorldToScreenPoint(body);
-                inView[i] = screen.z >= view.nearClipPlane && screen.z <= view.farClipPlane &&
+                bool inView = screen.z >= view.nearClipPlane && screen.z <= view.farClipPlane &&
                     safe.Contains((Vector2)screen);
-                eligible[i] = inView[i] && !game.Screened(i);
-                if (!inView[i]) continue;
+                eligible[i] = inView && !game.Screened(i);
 
-                Vector2 label = GuiPoint(view.WorldToScreenPoint(body+Vector3.up*.87f));
-                label.x = Mathf.Clamp(label.x,22,width-22);
-                // Reserve the top HUD, bottom buttons and whichever side has the pad.
-                bool abovePad = !motion && label.x > Pad.xMin-22 && label.x < Pad.xMax+22;
-                float bottom = abovePad ? Pad.yMin-22 : Snap.yMin-22;
-                label.y = Mathf.Clamp(label.y-15,134,bottom);
-                var preferred = label;
-                for (int n = 1; Overlaps(label,i) && n <= 12; n++)
+                // Markers persist at the edge. Never use their clamped positions for input.
+                Vector2 head = GuiPoint(view.WorldToScreenPoint(body+Vector3.up*.87f));
+                if (screen.z < view.nearClipPlane)
                 {
-                    float y = preferred.y + (n%2 == 1 ? -1 : 1)*((n+1)/2)*42;
-                    if (y >= 134 && y <= bottom) label.y = y;
+                    head.x = transform.InverseTransformPoint(body).x < 0 ? -1 : width+1;
+                    head.y = 210;
+                }
+                edge[i] = head.x < 0 ? Vector2.left : head.x > width ? Vector2.right :
+                    head.y < 0 ? Vector2.down : head.y > H ? Vector2.up : Vector2.zero;
+                float x = Mathf.Clamp(head.x,32,width-32);
+                bool padSide = !motion && x > Pad.xMin-24 && x < Pad.xMax+24;
+                float bottom = (padSide ? Pad.yMin : Button(0).yMin)-32;
+                float top = x < 156 || x > width-156 ? 94 : 144;
+                // Try the closest free spot first. A second column handles a crowded pad edge.
+                Vector2 preferred = new Vector2(x,Mathf.Clamp(head.y-22,top,bottom));
+                Vector2 label = preferred;
+                for (int n = 1; Overlaps(label,i) && n < 34; n++)
+                {
+                    int step = n%17;
+                    float y = preferred.y + (step%2 == 1 ? -1 : 1)*((step+1)/2)*44;
+                    label.x = x + (n/17)*(x < Mid ? 52 : -52);
+                    label.y = Mathf.Clamp(y,top,bottom);
                 }
                 labels[i] = label;
             }
@@ -229,11 +252,8 @@ namespace Quarterback
         bool Overlaps(Vector2 label, int count)
         {
             for (int j = 0; j < count; j++)
-            {
-                if (!inView[j]) continue;
-                if (Mathf.Abs(labels[j].x-label.x) < 42 && Mathf.Abs(labels[j].y-label.y) < 42)
+                if (Mathf.Abs(labels[j].x-label.x) < 50 && Mathf.Abs(labels[j].y-label.y) < 42)
                     return true;
-            }
             return false;
         }
 
@@ -258,13 +278,18 @@ namespace Quarterback
             {
                 var touch = touches.Dequeue();
                 Pointer(shown, touch.time, touch.id, touch.point, touch.phase == TouchPhase.Began,
-                    touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled);
+                    touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled, touch.phase == TouchPhase.Canceled);
             }
             var mouse = Mouse.current;
             if (mouse != null && (mouse.leftButton.isPressed || mouse.leftButton.wasReleasedThisFrame))
                 Pointer(shown, mouse.lastUpdateTime, -2, mouse.position.ReadValue(),
                     mouse.leftButton.wasPressedThisFrame, mouse.leftButton.wasReleasedThisFrame);
 
+            if (game.State == Phase.Playbook)
+            {
+                picker.Tick(Time.unscaledDeltaTime);
+                if (mouse != null) picker.Scroll(-mouse.scroll.ReadValue().y*.65f);
+            }
             if (OnField)
             {
                 Look();
@@ -274,9 +299,24 @@ namespace Quarterback
             }
         }
 
-        void Pointer(Phase shown, double timestamp, int id, Vector2 screen, bool down, bool up)
+        void Pointer(Phase shown, double timestamp, int id, Vector2 screen, bool down, bool up, bool canceled = false)
         {
             Vector2 p = GuiPoint(screen);
+            if (shown == Phase.Playbook && game.State == shown)
+            {
+                if (!picker.Pointer(id,p.x,p.y,timestamp,down,up,canceled)) return;
+                p.y -= PlayPicker.Top;
+                for (int slot = 0; slot < PlayPicker.Count; slot++)
+                {
+                    if (!Card(slot).Contains(p)) continue;
+                    game.Select(PlayPicker.PlayAt(slot));
+                    transform.position = Field.World(game.QB,2.15f);
+                    ResetView();
+                    field.Align(game);
+                    break;
+                }
+                return;
+            }
             if (OnField && (down || up)) game.AdvanceTo(timestamp);
             // A tap intended for the old screen must never dismiss the new result.
             // A receiver can be pressed just after Snap in the same input batch.
@@ -292,31 +332,12 @@ namespace Quarterback
 
         void Press(int id, Vector2 p, double timestamp)
         {
-            if (game.State == Phase.Playbook)
-            {
-                for (int page = 0; page < Playbook.Pages.Length; page++)
-                {
-                    if (!PageTab(page).Contains(p)) continue;
-                    playPage = page;
-                    return;
-                }
-                for (int i = 0; i < Playbook.PageSize; i++)
-                {
-                    if (!Card(i).Contains(p)) continue;
-                    game.Select(PlayIndex(i));
-                    transform.position = Field.World(game.QB,2.15f);
-                    ResetView();
-                    field.Align(game);
-                    break;
-                }
-                return;
-            }
             if (!OnField)
             {
                 if (Action.Contains(p))
                 {
                     if (game.State == Phase.Resolution) game.Continue();
-                    else { playPage = 0; game.Start(); }
+                    else { picker.Scroll(-picker.Offset); game.Start(); }
                 }
                 return;
             }
@@ -331,7 +352,7 @@ namespace Quarterback
             else if (game.State == Phase.Ready && Snap.Contains(p)) game.Snap(timestamp);
             else if (game.State == Phase.Live)
                 for (int i = 0; i < 5; i++)
-                    if (Button(i).Contains(p)) game.Throw.Press(i,id,game.Time,eligible[i]);
+                    if (PassHit(i).Contains(p)) game.Throw.Press(i,id,game.Time,eligible[i]);
         }
     }
 }

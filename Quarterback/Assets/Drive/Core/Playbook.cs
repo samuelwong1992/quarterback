@@ -5,8 +5,6 @@ namespace Quarterback
 {
     public static class Playbook
     {
-        public static readonly string[] Pages = { "Classic", "Quick", "Deep" };
-        public const int PageSize = 10;
         public static readonly string[] Names = { "Mesh", "Four Verticals", "Flood Right", "Flood Left",
             "Smash", "Slant–Flat", "Curl–Flat", "Stick", "Levels", "Dagger",
             "All Hitch", "Spacing", "Double Slant", "Middle Hi-Lo", "Y Shallow", "Texas Angle",
