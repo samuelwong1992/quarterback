@@ -15,6 +15,14 @@
 4. Set Game view to landscape and press Play. Try 4:3 and a wide phone aspect. Click **Start Drive**, then a play. Use arrow keys while clicking, or drag the joystick. The top left control switches between motion and joystick when a sensor is available. In joystick mode tap Left or Right to move the pad. Recenter faces downfield.
 5. Blue is offense, red is defense. Read the colored routes, blue line of scrimmage and yellow line to gain. Look toward a wideout to bring their number into view. Tap **Snap**. Tap a lit number once for a lob, double tap the same number for touch or hold for a bullet. Try Four Verticals, look left and follow #1 as he goes deep. Release must happen by five seconds. Keep looking around after release to follow the catch and run. Select **Next Play** or **Drive Result**, then **Play Again** after a win or loss.
 
+## Run in Xcode Simulator on Apple silicon
+
+1. In Unity open **File → Build Profiles**, select **iOS** and choose **Switch Profile** if needed. Wait for compilation to finish.
+2. Choose **Quarterback → Export iOS Simulator**. This exports the enabled scenes with the Simulator SDK and ARM64, then restores your previous SDK and simulator architecture.
+3. Open `Quarterback/Builds/iOS-Simulator/Unity-iPhone.xcodeproj`. Choose **Unity-iPhone**, select an iPhone or iPad simulator and press **⌘R**. Use the joystick to look around.
+
+Repeat the export after changing Unity assets or scripts. Keep the physical-device export in `Builds/iOS`. Both platforms use ARM64, but switching the Xcode destination alone cannot convert Unity's device libraries to simulator libraries.
+
 ## Build and run on iPhone and iPad
 
 Use a Mac with Xcode supported by this Unity version and the device OS. Open Xcode once to install components and add your Apple account in Settings → Accounts. Have a signing team and a connected, trusted device with Developer Mode enabled when required.
