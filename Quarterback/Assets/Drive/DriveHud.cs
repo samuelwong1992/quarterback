@@ -55,14 +55,17 @@ namespace Quarterback
         void PlayCards()
         {
             Fill(new Rect(0,0,width,H),Navy);
-            Label(new Rect(12,10,220,60),"CALL A PLAY",28,Accent);
+            for (int page = 0; page < Playbook.Pages.Length; page++)
+                Box(PageTab(page),Playbook.Pages[page],21,page == playPage ? Accent : Panel,
+                    page == playPage ? Navy : Color.white);
             Label(new Rect(width-340,10,330,60),Situation(),23,Color.white);
-            for (int i = 0; i < 10; i++)
+            for (int i = 0; i < Playbook.PageSize; i++)
             {
+                int play = PlayIndex(i);
                 Rect r = Card(i);
                 Fill(r,Panel);
-                Label(new Rect(r.x,r.y,r.width,43),Playbook.Names[i],r.width < 155 ? 16 : 20,Color.white);
-                var routes = game.Card(i);
+                Label(new Rect(r.x,r.y,r.width,43),Playbook.Names[play],r.width < 155 ? 15 : 20,Color.white);
+                var routes = game.Card(play);
                 float dx = (r.width-14)/(2*Game.Side);
                 float dy = 136 / Mathf.Max(108-game.Drive.Spot, 20);
                 Vector2 Map(System.Numerics.Vector2 v) => new Vector2(r.center.x+v.X*dx,r.yMax-31-(v.Y-game.Drive.Spot)*dy);
@@ -137,7 +140,6 @@ namespace Quarterback
                     }
                     continue;
                 }
-                if (!visible[i] && target != i) continue;
                 if (target == i) Fill(new Rect(p.x-21,p.y-21,42,42),Color.white);
                 Box(new Rect(p.x-17,p.y-17,34,34),(i+1).ToString(),24,colors[i],Navy);
             }
@@ -176,7 +178,7 @@ namespace Quarterback
             if (ready || live)
                 for (int i = 0; i < 5; i++)
                 {
-                    bool enabled = target < 0 ? visible[i] : i == target;
+                    bool enabled = target < 0 ? eligible[i] : i == target;
                     if (i == target)
                     {
                         Rect r = Button(i);

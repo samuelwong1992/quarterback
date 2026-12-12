@@ -20,7 +20,7 @@ The game takes strong inspiration from Madden's football and pre-snap play prese
 
 ## Play loop
 
-1. Select an offensive play from a playbook of 10 passing plays using a Madden-inspired play selection screen. The game randomly selects one of six defensive coverages for the play.
+1. Select an offensive play from a playbook of 30 passing plays across three tabs using a Madden-inspired play selection screen. The game randomly selects one of six defensive coverages for the play.
 2. Players line up. The defense aligns as it would in the selected coverage. Before the snap, look around to read the defense; illuminated route art on the ground shows the receivers' intended routes. Route art disappears at the snap.
 3. Choose when to snap the ball.
 4. Look around for an open receiver while routes and defensive coverage develop.
@@ -56,7 +56,7 @@ Players can select motion or an on-screen joystick-like look control, including 
 
 ## Football research: candidates, not final playbook
 
-The approved initial playbook has 10 passing plays: Mesh, Four Verticals, Flood Right, Flood Left, Smash, Slant–Flat, Curl–Flat, Stick, Levels, and Dagger. Each has five receiver routes. Individual assignments and route coordinates are still to be specified, and the play-card diagram and on-field art must match those assignments. See the [NFL passing concepts guide](https://static.www.nfl.com/image/upload/league/xwpfbjs30lspyrub9mdv.pdf) and [route and concept descriptions](https://thelatethirds.com/football-room/understanding-football-speech/).
+The Classic tab has the 10 original passing plays: Mesh, Four Verticals, Flood Right, Flood Left, Smash, Slant–Flat, Curl–Flat, Stick, Levels, and Dagger. Each has five receiver routes. Individual assignments and route coordinates are still to be specified, and the play-card diagram and on-field art must match those assignments. See the [NFL passing concepts guide](https://static.www.nfl.com/image/upload/league/xwpfbjs30lspyrub9mdv.pdf) and [route and concept descriptions](https://thelatethirds.com/football-room/understanding-football-speech/).
 
 The approved initial set has six coverages, each adapted to the game's six coverage defenders (the seventh is engaged with the center):
 

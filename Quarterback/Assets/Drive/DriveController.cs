@@ -35,7 +35,7 @@ namespace Quarterback
         readonly Game game = new Game(System.Environment.TickCount);
         readonly Queue<(double time, int id, Vector2 point, TouchPhase phase)> touches = new();
         readonly bool[] inView = new bool[5];
-        readonly bool[] visible = new bool[5];
+        readonly bool[] eligible = new bool[5];
         readonly Vector2[] labels = new Vector2[5];
         Camera view;
         Field field;
@@ -62,7 +62,11 @@ namespace Quarterback
         ScreenOrientation orientation;
         int stickId = -1;
         Vector2 stick;
-        float yaw, pitch;
+        const float HorizontalGain = 1.06f;
+        float yaw, pitch, lastSensorYaw;
+        int playPage;
+        Rect PageTab(int page) => new Rect(12+page*108,12,102,56);
+        int PlayIndex(int slot) => playPage*Playbook.PageSize+slot;
 
         Rect Action => new Rect(Mid-116, 370, 232, 66);
         Rect Mode => new Rect(8, 8, 132, 52);
@@ -165,10 +169,14 @@ namespace Quarterback
                 if (calibrate)
                 {
                     reference = Quaternion.Inverse(attitude);
+                    lastSensorYaw = yaw;
                     calibrate = false;
                 }
                 Vector3 forward = baseline * reference * attitude * Vector3.forward;
-                yaw = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
+                // Scale only the change since calibration, including across +/-180 degrees.
+                float sensorYaw = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
+                yaw += HorizontalGain * Mathf.DeltaAngle(lastSensorYaw,sensorYaw);
+                lastSensorYaw = sensorYaw;
                 pitch = -Mathf.Asin(Mathf.Clamp(forward.y,-1,1)) * Mathf.Rad2Deg;
             }
             else
@@ -182,7 +190,7 @@ namespace Quarterback
                     if (kb.downArrowKey.isPressed) move.y++;
                     if (kb.upArrowKey.isPressed) move.y--;
                 }
-                yaw += move.x * 104 * Time.deltaTime;
+                yaw += move.x * 104 * HorizontalGain * Time.deltaTime;
                 pitch += move.y * 82 * Time.deltaTime;
             }
             pitch = Mathf.Clamp(pitch,-75,75);
@@ -199,8 +207,8 @@ namespace Quarterback
                 Vector3 screen = view.WorldToScreenPoint(body);
                 inView[i] = screen.z >= view.nearClipPlane && screen.z <= view.farClipPlane &&
                     safe.Contains((Vector2)screen);
-                visible[i] = inView[i] && !game.Screened(i);
-                if (!inView[i] || (!visible[i] && game.Throw.Target != i)) continue;
+                eligible[i] = inView[i] && !game.Screened(i);
+                if (!inView[i]) continue;
 
                 Vector2 label = GuiPoint(view.WorldToScreenPoint(body+Vector3.up*.87f));
                 label.x = Mathf.Clamp(label.x,22,width-22);
@@ -222,7 +230,7 @@ namespace Quarterback
         {
             for (int j = 0; j < count; j++)
             {
-                if (!visible[j] && !(inView[j] && game.Throw.Target == j)) continue;
+                if (!inView[j]) continue;
                 if (Mathf.Abs(labels[j].x-label.x) < 42 && Mathf.Abs(labels[j].y-label.y) < 42)
                     return true;
             }
@@ -286,10 +294,16 @@ namespace Quarterback
         {
             if (game.State == Phase.Playbook)
             {
-                for (int i = 0; i < 10; i++)
+                for (int page = 0; page < Playbook.Pages.Length; page++)
+                {
+                    if (!PageTab(page).Contains(p)) continue;
+                    playPage = page;
+                    return;
+                }
+                for (int i = 0; i < Playbook.PageSize; i++)
                 {
                     if (!Card(i).Contains(p)) continue;
-                    game.Select(i);
+                    game.Select(PlayIndex(i));
                     transform.position = Field.World(game.QB,2.15f);
                     ResetView();
                     field.Align(game);
@@ -302,7 +316,7 @@ namespace Quarterback
                 if (Action.Contains(p))
                 {
                     if (game.State == Phase.Resolution) game.Continue();
-                    else game.Start();
+                    else { playPage = 0; game.Start(); }
                 }
                 return;
             }
@@ -317,7 +331,7 @@ namespace Quarterback
             else if (game.State == Phase.Ready && Snap.Contains(p)) game.Snap(timestamp);
             else if (game.State == Phase.Live)
                 for (int i = 0; i < 5; i++)
-                    if (Button(i).Contains(p)) game.Throw.Press(i,id,game.Time,visible[i]);
+                    if (Button(i).Contains(p)) game.Throw.Press(i,id,game.Time,eligible[i]);
         }
     }
 }
