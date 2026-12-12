@@ -1,0 +1,177 @@
+using System;
+using System.Numerics;
+
+namespace Quarterback
+{
+    public static class DriveChecks
+    {
+        static void Check(bool ok, string name)
+        {
+            if (!ok) throw new Exception(name);
+        }
+
+        static void Rules()
+        {
+            Series s = new Series();
+            Check(s.Spot == 20 && s.Down == 1 && s.Marker == 30, "start");
+            s.Resolve(Outcome.Sack);
+            Check(s.Spot == 20 && s.Down == 2, "zero yard sack");
+            s.Resolve(Outcome.Sideline, 17);
+            Check(s.Marker == 30 && s.Spot == 17 && s.Down == 3, "loss");
+            s.Resolve(Outcome.Tackle, 30);
+            Check(s.Down == 1 && s.Marker == 40, "conversion");
+            s.Resolve(Outcome.Sideline, 96);
+            Check(s.Marker == 100 && s.Down == 1, "goal to go");
+            s.Resolve(Outcome.Tackle, 100);
+            Check(s.Last == Outcome.Touchdown && s.Over, "score");
+            foreach (var failure in new[]{ Outcome.Drop, Outcome.Batted, Outcome.Sack, Outcome.Tackle, Outcome.Sideline })
+            {
+                s = new Series();
+                for (int i = 0; i < 3; i++) s.Resolve(Outcome.Drop);
+                Check(!s.Over && s.Down == 4, "fourth");
+                s.Resolve(failure, 29.99f);
+                Check(s.Over && s.Marker == 30, "downs " + failure);
+            }
+            s = new Series();
+            s.Resolve(Outcome.Tackle, 0);
+            Check(s.Over && s.Last == Outcome.Safety, "safety");
+            s = new Series();
+            s.Resolve(Outcome.Interception);
+            Check(s.Over, "pick");
+        }
+
+        static void Throws()
+        {
+            var g = new Gesture();
+            g.Press(1, 7, 0, false);
+            Check(g.Target == -1, "hidden");
+            g.Press(1, 7, 0, true);
+            g.Lift(8);
+            Check(g.Type == Pass.Bullet, "continuous hold");
+            g.Lift(7);
+            g.Press(2, 8, .1, true);
+            Check(g.Type == Pass.Lob && g.Target == 1, "locked lob");
+            g.Press(1, 8, .44, false);
+            Check(g.Type == Pass.Touch, "second held offscreen");
+            g.Lift(8);
+            Check(g.Type == Pass.Touch, "second lifted");
+            foreach (double time in new[]{4.549, 4.55, 4.551})
+            {
+                var game = new Game(1);
+                game.Start();
+                game.Select(1);
+                game.Snap();
+                game.Advance(time);
+                game.Throw.Press(0, 0, time, true);
+                game.Advance(5.001 - time);
+                Check(time <= 4.55 ? game.State == Phase.Flight :
+                    game.State == Phase.Resolution && game.Drive.Last == Outcome.Sack, "deadline " + time);
+            }
+            Check(Game.Contest(.1f, 3, 0) == null && Game.Contest(.1f, 2, 0) == Outcome.Interception &&
+                Game.Contest(.1f, 2.6f, 0) == Outcome.Batted, "height");
+        }
+
+        static void Drives()
+        {
+            var game = new Game(1);
+            Check(game.State == Phase.Menu, "menu");
+            game.Start();
+            for (int i = 0; i < 2; i++)
+            {
+                game.Select(1);
+                game.Snap();
+                game.Advance(3.5);
+                game.Throw.Press(0, 1, game.Time, true);
+                game.Advance(22);
+                Check(game.State == Phase.Resolution, "play result");
+                game.Continue();
+            }
+            Check(game.State == Phase.Result && game.Drive.Last == Outcome.Touchdown, "winning drive");
+            game.Start();
+            Check(game.State == Phase.Playbook && game.Drive.Spot == 20 && game.Drive.Down == 1, "restart");
+            for (int i = 0; i < 4; i++)
+            {
+                game.Select(0);
+                game.Snap();
+                game.Advance(5);
+                Check(game.Drive.Last == Outcome.Sack && game.Drive.Spot == 20, "sack clock");
+                game.Continue();
+            }
+            Check(game.State == Phase.Result, "losing drive");
+            foreach (bool backedUp in new[]{false,true})
+            {
+                game = new Game(8);
+                game.Start();
+                if (backedUp) game.Drive.Resolve(Outcome.Tackle, 1);
+                game.Select(2, Coverage.Zero);
+                game.Snap();
+                game.Advance(backedUp ? .5 : 1.5);
+                game.Throw.Press(2, 1, game.Time, true);
+                game.Advance(22);
+                Check(game.Drive.Last == (backedUp ? Outcome.Safety : Outcome.Sideline), "boundary");
+            }
+        }
+
+        static string Matrix()
+        {
+            int[] counts = new int[8];
+            Check(Playbook.Names.Length == 10, "play count");
+            for (int p = 0; p < 10; p++)
+            {
+                foreach (float spot in new[]{20f, 99f})
+                {
+                    Route[] routes = Playbook.Build(p, spot);
+                    Check(routes.Length == 5, "assignments");
+                    for (int i = 0; i < 5; i++)
+                    {
+                        var route = routes[i];
+                        Check(route.At(0) == new Vector2(Playbook.Starts[i], spot), "alignment");
+                        float distance = 0;
+                        Vector2 prev = route.At(0);
+                        foreach (var v in route.Points)
+                        {
+                            distance += Vector2.Distance(prev, v);
+                            Check(Math.Abs(v.X) < Game.Side && v.Y <= 109 &&
+                                Vector2.Distance(route.At(distance / Route.Speed), v) < .001, "art path");
+                            prev = v;
+                        }
+                    }
+                }
+                for (int c = 0; c < 6; c++)
+                for (int r = 0; r < 5; r++)
+                for (int k = 0; k < 3; k++)
+                {
+                    Game game = new Game(1000*p + 100*c + 10*r + k);
+                    game.Start();
+                    game.Select(p, (Coverage)c);
+                    Check(game.Defense.Players.Length == 6, "coverage count");
+                    game.Snap();
+                    game.Advance(1.65);
+                    game.Throw.Press(r, 1, game.Time, true);
+                    if (k < 2) game.Throw.Lift(1);
+                    if (k == 1) game.Throw.Press(r, 1, game.Time + .1, true);
+                    game.Advance(22);
+                    Check(game.State == Phase.Resolution && (int)game.Kind == k, $"play {p} shell {c} receiver {r} pass {k}");
+                    counts[(int)game.Drive.Last]++;
+                }
+            }
+            return string.Join(", ", counts);
+        }
+
+#if UNITY_EDITOR
+        [UnityEditor.MenuItem("Quarterback/Run drive checks")]
+#endif
+        public static void Run()
+        {
+            Rules();
+            Throws();
+            Drives();
+            string message = "Passed. Outcomes in enum order: " + Matrix();
+#if UNITY_EDITOR
+            UnityEngine.Debug.Log(message);
+#else
+            Console.WriteLine(message);
+#endif
+        }
+    }
+}

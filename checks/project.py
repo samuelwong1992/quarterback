@@ -1,0 +1,43 @@
+"""Check source links and player settings without importing the project."""
+import json
+from pathlib import Path
+import re
+
+project = Path(__file__).resolve().parents[1] / "Quarterback"
+assets = project / "Assets"
+drive = assets / "Drive"
+
+
+def guid(path):
+    meta = Path(str(path) + ".meta")
+    return re.search(r"^guid: ([0-9a-f]{32})$", meta.read_text(), re.M)[1]
+
+
+sources = [drive] + [p for p in drive.rglob("*") if p.suffix != ".meta"]
+assert len({guid(p) for p in sources}) == len(sources)
+scene = assets / "Scenes/SampleScene.unity"
+build = (project / "ProjectSettings/EditorBuildSettings.asset").read_text()
+assert f"enabled: 1\n    path: Assets/Scenes/SampleScene.unity\n    guid: {guid(scene)}" in build
+profile = (assets / "Settings/Build Profiles/iOS.asset").read_text()
+assert "m_OverrideGlobalSceneList: 0" in profile and "m_BuildTarget: 9" in profile
+data = scene.read_text()
+assert data.count(guid(drive / "DriveController.cs")) == 1
+assert "component: {fileID: 330585548}" in data and "--- !u!114 &330585548" in data
+assert (drive / "Resources/Gridiron.shader").is_file()
+settings = (project / "ProjectSettings/ProjectSettings.asset").read_text()
+for key, value in {
+    "defaultScreenOrientation": 4,
+    "targetDevice": 2,
+    "allowedAutorotateToPortrait": 0,
+    "allowedAutorotateToPortraitUpsideDown": 0,
+    "allowedAutorotateToLandscapeRight": 1,
+    "allowedAutorotateToLandscapeLeft": 1,
+    "activeInputHandler": 1,
+}.items():
+    assert f"  {key}: {value}\n" in settings, key
+packages = project / "Packages"
+manifest = json.loads((packages / "manifest.json").read_text())["dependencies"]
+lock = json.loads((packages / "packages-lock.json").read_text())["dependencies"]
+for name in ["com.unity.inputsystem", "com.unity.render-pipelines.universal"]:
+    assert manifest[name] == lock[name]["version"]
+print("Passed metadata, scene, profile, landscape, Input System and URP checks")
