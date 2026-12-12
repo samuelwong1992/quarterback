@@ -10,13 +10,25 @@ namespace Quarterback
         public readonly V[] Players = new V[6];
         readonly V[] zones = new V[6];
         readonly float[] widths = new float[6];
-        readonly bool man;
+        readonly bool man, middleHelp;
+        const float Inside = .45f, Outside = .4f, Over = 1.5f, Under = .7f;
+        const float Horizon = 1.5f;
         readonly float line;
         readonly bool[] deepZone = new bool[6];
 
-        public Defense(Coverage shell, float spot)
+        public readonly Back[] Backs = new Back[6];
+        readonly Movement settings;
+
+        public Defense(Coverage shell, float spot, Movement settings)
         {
+            this.settings = settings;
+            for (int i = 0; i < Backs.Length; i++)
+            {
+                Backs[i].ClearRead();
+                Backs[i].Facing = -V.UnitY;
+            }
             line = spot;
+            middleHelp = shell == Coverage.One;
             man = shell == Coverage.Zero || shell == Coverage.One;
             V Point(float x, float depth) => new V(x, Math.Min(107, spot + depth));
             void Row(int first, int count, float alignment, float depth)
@@ -66,44 +78,187 @@ namespace Quarterback
             }
         }
 
-        V ReadZone(int i, V[] targets)
+        int ReadZone(int i, V[] targets)
         {
-            V home = zones[i], aim = home;
+            V home = zones[i];
             bool deep = deepZone[i];
             float best = float.PositiveInfinity;
-            foreach (V target in targets)
+            int selected = -1;
+            for (int j = 0; j < targets.Length; j++)
             {
+                V target = targets[j];
                 if (Math.Abs(target.X - home.X) > widths[i] + 2) continue;
                 if (deep ? target.Y < Math.Max(line + 4, home.Y - 9) : Math.Abs(target.Y - home.Y) > 7) continue;
-                float score = V.DistanceSquared(home, target);
+                float score = deep ? Math.Abs(home.X-target.X)-2*(target.Y-home.Y) : V.DistanceSquared(home,target);
                 if (score >= best) continue;
                 best = score;
-                aim = target + new V(0, deep ? 1.5f : -.7f);
+                selected = j;
             }
-            return aim;
+            return selected;
         }
 
-        public void Step(float dt, V[] receivers, Phase phase, V ball, int target)
+        public enum Stance { Backpedal, Shuffle, Sprint, Diagonal }
+
+        public struct Back
         {
+            public V Velocity, Facing;
+            public Stance Mode;
+            public int Assignment, Reactions;
+            public float HipTime;
+            public float DeepLead => Math.Clamp(previousVelocity.Y * .5f, 0, 3.8f);
+            public float Cushion => Math.Clamp(previousVelocity.Y * .6f, 0, 3);
+            public bool Waiting { get; private set; }
+            V last, previousVelocity, initialDirection, observed, projected;
+            float age, quiet;
+
+            public void ClearRead()
+            {
+                Assignment = -1;
+                Waiting = false;
+                initialDirection = observed = V.Zero;
+                HipTime = 0;
+            }
+
+            public V Read(int id, V position, V velocity, float dt, Movement settings)
+            {
+                V direction = velocity.LengthSquared() > .01f ? V.Normalize(velocity) : observed;
+                if (id != Assignment)
+                {
+                    ClearRead();
+                    Assignment = id;
+                    observed = velocity.LengthSquared() > .01f ? direction : V.Zero;
+                    last = position;
+                    previousVelocity = velocity;
+                    return position;
+                }
+                bool turning = observed != V.Zero && Math.Abs(Movement.Angle(observed,direction)) > .001f;
+                if (turning && initialDirection == V.Zero)
+                {
+                    initialDirection = observed;
+                    projected = last;
+                    age = 0;
+                    Waiting = true;
+                    Reactions++;
+                }
+                if (initialDirection != V.Zero)
+                {
+                    quiet = turning ? 0 : quiet+dt;
+                    float degrees = Math.Abs(Movement.Angle(initialDirection,direction))*180/MathF.PI;
+                    // Estimate a continuing bend from angular speed since onset.
+                    // Once the turn ends use its measured angle and the same clock.
+                    if (turning) degrees *= Math.Max(1,.32f/(age+dt));
+                    Waiting = Waiting && age+1e-6f < settings.Delay(degrees);
+                    projected += previousVelocity*dt;
+                    age += dt;
+                    if (!Waiting && quiet >= .025f) initialDirection = V.Zero;
+                }
+                observed = direction;
+                last = position;
+                if (!Waiting) previousVelocity = velocity;
+                return Waiting ? projected : position;
+            }
+        }
+
+        static float Match(ref Back back, V gap, Movement settings, float dt)
+        {
+            bool open = back.Mode == Stance.Sprint || back.Mode == Stance.Diagonal;
+            bool run = gap.Y > (open ? -3.1f : -2.35f);
+            if (run && !open) back.HipTime = .12f;
+            if (run)
+                back.Mode = Math.Abs(gap.X) > .6f ? Stance.Diagonal : Stance.Sprint;
+            else
+                back.Mode = Math.Abs(gap.X) > (back.Mode == Stance.Shuffle ? .4f : .85f)
+                    ? Stance.Shuffle : Stance.Backpedal;
+            float scale = back.Mode == Stance.Backpedal ? .6f : back.Mode == Stance.Shuffle ? .7f :
+                back.Mode == Stance.Diagonal ? .95f : 1;
+            if (back.HipTime > 0)
+            {
+                scale *= .55f;
+                back.HipTime -= dt;
+            }
+            return settings.Speed*scale;
+        }
+
+        public void Possession()
+        {
+            for (int i = 0; i < Backs.Length; i++) Backs[i].ClearRead();
+        }
+
+        // Solve |offset + velocity*t| = speed*t using the first positive root.
+        // Recompute every tick. Near the boundary take away the outside lane.
+        public static V Intercept(V here, V runner, V velocity, float speed)
+        {
+            V offset = runner-here;
+            float a = velocity.LengthSquared()-speed*speed;
+            float b = V.Dot(offset,velocity);
+            float c = offset.LengthSquared();
+            float discriminant = b*b-a*c;
+            if (discriminant < 0) return runner;
+            float denominator = MathF.Sqrt(discriminant)-b;
+            if (denominator <= .0001f) return runner;
+            V point = runner+velocity*Math.Min(Horizon,c/denominator);
+            if (Math.Abs(runner.X) > Game.Side-3 && runner.X*velocity.X > 0)
+                point.X += Math.Sign(runner.X)*.35f;
+            return new V(Math.Clamp(point.X,-Game.Side,Game.Side),Math.Clamp(point.Y,0,100));
+        }
+
+        public void Step(float dt, V[] receivers, V[] velocities, Phase phase, V ball, int target)
+        {
+            if (dt <= 0) return;
             for (int i = 0; i < Players.Length; i++)
             {
+                ref Back back = ref Backs[i];
                 V here = Players[i];
                 bool match = man && i < 5;
-                V aim = match ? receivers[i] : ReadZone(i, receivers);
-                float speed = match ? 6.85f : 6.3f;
-                if (phase == Phase.Run)
+                V aim;
+                float speed;
+                bool watch = false;
+                if (phase == Phase.Run || (phase == Phase.Flight && V.Distance(here, ball) < 7))
                 {
-                    aim = receivers[target] + new V(0, Math.Min(5, V.Distance(here, ball) * .52f));
-                    speed = 8.5f;
+                    back.ClearRead();
+                    back.Mode = Stance.Sprint;
+                    aim = phase == Phase.Run
+                        ? Intercept(here,receivers[target],velocities[target],settings.Pursuit)
+                        : ball;
+                    speed = phase == Phase.Run ? settings.Pursuit : settings.Flight;
                 }
-                else if (phase == Phase.Flight && V.Distance(here, ball) < 7)
+                else
                 {
-                    aim = ball;
-                    speed = 7;
+                    int id = match ? i : ReadZone(i, receivers);
+                    if (id < 0)
+                    {
+                        back.ClearRead();
+                        aim = zones[i];
+                    }
+                    else aim = back.Read(id,receivers[id],velocities[id],dt,settings);
+                    if (match)
+                    {
+                        speed = Match(ref back,aim-here,settings,dt);
+                        watch = back.Mode == Stance.Backpedal || back.Mode == Stance.Shuffle;
+                        if (watch && aim != here) back.Facing = V.Normalize(aim-here);
+                        aim.Y += Math.Max(back.Cushion,watch ? Math.Max(0,3-Math.Abs(aim.X-here.X)) : 0);
+                        // With deep middle help shade outside. Otherwise deny the inside release.
+                        aim.X += Math.Sign(Playbook.Starts[i])*(middleHelp ? Outside : -Inside);
+                    }
+                    else
+                    {
+                        back.Mode = Stance.Sprint;
+                        speed = settings.Zone;
+                        if (id >= 0)
+                        {
+                            aim.Y = deepZone[i] ? Math.Max(zones[i].Y,aim.Y+Over+back.DeepLead) : aim.Y-Under;
+                            aim.X = Math.Clamp(aim.X,zones[i].X-widths[i],zones[i].X+widths[i]);
+                        }
+                    }
                 }
                 aim.Y = Math.Min(108, aim.Y);
-                float distance = V.Distance(here, aim);
-                if (distance > 0) Players[i] = V.Lerp(here, aim, Math.Min(1, speed * dt / distance));
+                aim.X = Math.Clamp(aim.X,-Game.Side,Game.Side);
+                V delta = aim-here;
+                float limit = Math.Min(speed,MathF.Sqrt(2*settings.Brake*delta.Length()));
+                V next = settings.Steer(back.Velocity,delta,limit,dt);
+                Players[i] += (back.Velocity+next)*(.5f*dt);
+                back.Velocity = next;
+                if (!watch && next.LengthSquared() > .01f) back.Facing = V.Normalize(next);
             }
         }
     }

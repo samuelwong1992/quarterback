@@ -21,7 +21,7 @@ namespace Quarterback
                 cardSpot = Drive.Spot;
                 Array.Clear(cards, 0, cards.Length);
             }
-            return cards[play] ??= Playbook.Build(play, cardSpot);
+            return cards[play] ??= Playbook.Build(play, cardSpot, receiver);
         }
 
         public Route[] Routes { get; private set; }
@@ -32,16 +32,27 @@ namespace Quarterback
         public double Time { get; private set; }
         public Pass Kind { get; private set; }
         readonly Random random;
-        V landing, velocity;
+        V landing;
         double simulated, arrival;
         float arc;
         readonly float[] closest = new float[6], reachHeight = new float[6];
 
-        public Game(int seed) { random = new Random(seed); }
+        readonly Movement receiver, coverage;
+        public readonly V[] Velocities = new V[5], Facing = new V[5];
+
+        public Game(int seed, Movement receiver = null, Movement coverage = null)
+        {
+            random = new Random(seed);
+            this.receiver = receiver ?? Movement.Receiver;
+            this.coverage = coverage ?? Movement.Coverage;
+        }
 
         public void Start()
         {
             Drive = new Series();
+            Defense = null;
+            Array.Clear(Velocities,0,5);
+            Array.Clear(Facing,0,5);
             State = Phase.Playbook;
         }
 
@@ -49,8 +60,12 @@ namespace Quarterback
         {
             float spot = Drive.Spot;
             Routes = Card(play);
-            Defense = new Defense(shell ?? (Coverage)random.Next(6), spot);
-            for (int i = 0; i < 5; i++) Receivers[i] = Routes[i].At(0);
+            Defense = new Defense(shell ?? (Coverage)random.Next(6), spot, coverage);
+            for (int i = 0; i < 5; i++)
+            {
+                Receivers[i] = Routes[i].Sample(0,out Velocities[i]);
+                Facing[i] = V.UnitY;
+            }
             QB = Ball = new V(0, spot - 6);
             Height = 2;
             Throw = new Gesture();
@@ -106,7 +121,8 @@ namespace Quarterback
             float speed = Kind == Pass.Bullet ? 35 : Kind == Pass.Touch ? 25 : 18;
             Route route = Routes[Throw.Target];
             // Find where the expanding travel radius intersects the route, even across cuts.
-            float lo = 0, hi = 6;
+            // Even the far corner from a QB backed up at -6 is within this radius.
+            float lo = 0, hi = new V(Side,114).Length()/speed;
             for (int i = 0; i < 18; i++)
             {
                 float mid = (lo + hi) / 2;
@@ -149,9 +165,8 @@ namespace Quarterback
             }
             if (simulated < arrival) return;
             if (random.NextDouble() < DropChance) { Finish(Outcome.Drop); return; }
-            Route route = Routes[Throw.Target];
-            velocity = (landing - route.At((float)simulated - .1f)) * 10;
             State = Phase.Run;
+            Defense.Possession();
             Run(0);
         }
 
@@ -167,10 +182,13 @@ namespace Quarterback
 
         void Run(float dt)
         {
-            velocity = V.Lerp(velocity, new V(0, 7.25f), Math.Min(1, dt * 2.4f));
-            Ball = LimitRun(Ball, Ball + velocity * dt);
+            V previous = Velocities[Throw.Target];
+            V velocity = receiver.Steer(previous,V.UnitY,receiver.Carrier,dt);
+            Ball = LimitRun(Ball, Ball + (previous+velocity)*(.5f*dt));
             Height = 1.1f;
             Receivers[Throw.Target] = Ball;
+            Velocities[Throw.Target] = velocity;
+            if (velocity.LengthSquared() > .001f) Facing[Throw.Target] = V.Normalize(velocity);
             if (Math.Abs(Ball.X) >= Side) { Finish(Outcome.Sideline, Ball.Y); return; }
             if (Ball.Y <= 0 || Ball.Y >= 100) { Finish(Outcome.Tackle, Ball.Y); return; }
             foreach (V defender in Defense.Players)
@@ -197,8 +215,19 @@ namespace Quarterback
                 float dt = (float)(next - simulated);
                 simulated = Time = next;
                 for (int i = 0; i < 5; i++)
-                    if (State != Phase.Run || i != Throw.Target) Receivers[i] = Routes[i].At((float)simulated);
-                Defense.Step(dt, Receivers, State, Ball, Throw.Target);
+                    if (State != Phase.Run || i != Throw.Target)
+                    {
+                        Receivers[i] = Routes[i].Sample((float)simulated,out Velocities[i]);
+                        if (Velocities[i].LengthSquared() > .001f) Facing[i] = V.Normalize(Velocities[i]);
+                        if (simulated >= Routes[i].Duration)
+                        {
+                            V toQB = QB-Receivers[i];
+                            float turn = Math.Clamp(Movement.Angle(Facing[i],toQB),-12*dt,12*dt);
+                            V right = new V(-Facing[i].Y,Facing[i].X);
+                            Facing[i] = Facing[i]*MathF.Cos(turn)+right*MathF.Sin(turn);
+                        }
+                    }
+                Defense.Step(dt, Receivers, Velocities, State, Ball, Throw.Target);
                 if (State == Phase.Run) Run(dt);
                 else if (State == Phase.Flight) Flight();
                 else if (simulated >= limit)

@@ -76,7 +76,7 @@ namespace Quarterback
 
         static void Drives()
         {
-            var game = new Game(1);
+            var game = new Game(3);
             Check(game.State == Phase.Menu, "menu");
             game.Start();
             for (int i = 0; i < 2; i++)
@@ -107,11 +107,15 @@ namespace Quarterback
                 game.Start();
                 if (backedUp) game.Drive.Resolve(Outcome.Tackle, 1);
                 game.Select(2, Coverage.Zero);
+                // Stock flats now brake at x=24. Force a catch closer to the boundary.
+                if (!backedUp)
+                    game.Routes[2] = new Route(Movement.Receiver, Ending.Flat, 20, 19, new Vector2(26.16f, 0));
                 game.Snap();
-                game.Advance(backedUp ? .5 : 1.5);
+                game.Advance(backedUp ? 1.2 : .018);
                 game.Throw.Press(2, 1, game.Time, true);
                 game.Advance(22);
-                Check(game.Drive.Last == (backedUp ? Outcome.Safety : Outcome.Sideline), "boundary");
+                Check(game.Drive.Last == (backedUp ? Outcome.Safety : Outcome.Sideline),
+                    "boundary " + backedUp + game.Drive.Last + game.Ball);
             }
         }
 
@@ -141,14 +145,223 @@ namespace Quarterback
             g.Snap();
             g.Advance(.3);
             Check(g.Defense.Players[4].Y > 106, "deep responsibility near goal");
-            var tampa = new Defense(Coverage.Tampa,20);
-            var two = new Defense(Coverage.Two,20);
+            var tampa = new Defense(Coverage.Tampa,20,Movement.Coverage);
+            var two = new Defense(Coverage.Two,20,Movement.Coverage);
             foreach (Vector2 player in two.Players)
                 Check(Array.IndexOf(tampa.Players,player) >= 0, "two-high disguise");
             Vector2[] empty = Array.Empty<Vector2>();
-            tampa.Step(1,empty,Phase.Live,Vector2.Zero,-1);
-            two.Step(1,empty,Phase.Live,Vector2.Zero,-1);
+            for (int tick = 0; tick < 180; tick++)
+            {
+                tampa.Step(1f/120,empty,empty,Phase.Live,Vector2.Zero,-1);
+                two.Step(1f/120,empty,empty,Phase.Live,Vector2.Zero,-1);
+            }
             Check(tampa.Players[3].Y > two.Players[3].Y + 2, "Tampa middle drop");
+        }
+
+        static void MovementChecks()
+        {
+            var tuning = Movement.Receiver;
+            var straight = Playbook.Build(1,20,tuning)[0];
+            float[] samples = { 0,.2f,.4f,.6f,.8f,1,1.4f };
+            float[] speeds = { 0,.3f,.55f,.73f,.85f,.93f,1 };
+            float distance = 0;
+            for (int i = 0; i < samples.Length; i++)
+            {
+                if (i > 0) distance += (samples[i]-samples[i-1])*(speeds[i]+speeds[i-1])*3.8f;
+                var point = straight.Sample(samples[i],out var velocity);
+                Check(Math.Abs(point.Y-20-distance) < .006f &&
+                    Math.Abs(velocity.Y-7.6f*speeds[i]) < .025f, "integrated launch " + samples[i]);
+            }
+            Check(straight.At(20).Y == 108 && straight.At(7).Y > 62, "extended vertical");
+            float previous = 8;
+            foreach (float degrees in new[]{ 30f,45,90,135,160,180 })
+            {
+                float a = degrees*MathF.PI/180;
+                var route = new Route(tuning,Ending.Cross,20,0,new Vector2(0,12),
+                    new Vector2(10*MathF.Sin(a),12+10*MathF.Cos(a)));
+                float t = route.BreakTime;
+                var cut = route.Sample(t,out var speed);
+                route.Sample(t-.6f,out var approach);
+                route.Sample(t+.7f,out var exit);
+                Check(cut.Y >= 30.8f && cut.Y <= 32.01f && speed.Length() < previous &&
+                    approach.Length() > speed.Length() && exit.Length() > speed.Length(), "plant " + degrees);
+                previous = speed.Length();
+                Check(route.At(100) == route.Points[route.Points.Count-1] && route.At(t) == cut,
+                    "order independent");
+            }
+            var shortRoute = new Route(tuning,Ending.Curl,99,0,Vector2.Zero,
+                new Vector2(0,.03f),new Vector2(0,.03f),Vector2.Zero);
+            Check(shortRoute.Duration > 0 && shortRoute.Duration < 1 &&
+                shortRoute.At(1) == new Vector2(0,99), "short reversal");
+            var empty = new Route(tuning,Ending.Hitch,108,0,new Vector2(0,4));
+            Check(empty.Duration == 0 && empty.At(1).Y == 108, "clipped duplicate");
+
+            const float dt = 1f/120;
+            Vector2 forward = Vector2.UnitY*7;
+            Check(tuning.Steer(forward,Vector2.UnitX,7,0) == forward, "zero tick");
+            var turn = tuning.Steer(forward,Vector2.UnitX,7,dt);
+            Check(Math.Abs(Movement.Angle(forward,turn))*7 <= tuning.Lateral*dt+.0001f &&
+                turn.Y >= 7-tuning.Brake*dt-.01f, "turn limit");
+            foreach (var (angle,delay) in new[]{ (0,0f),(30,.08f),(45,.12f),(90,.18f),(135,.22f),(160,.25f),(180,.25f) })
+            {
+                var back = new Defense.Back();
+                back.ClearRead();
+                Vector2 pos = Vector2.Zero;
+                back.Read(0,pos,forward,dt,tuning);
+                float a = angle*MathF.PI/180;
+                var velocity = new Vector2(MathF.Sin(a),MathF.Cos(a))*7;
+                int ticks = 0;
+                for (int i = 0; i < 45; i++)
+                {
+                    pos += velocity*dt;
+                    var read = back.Read(0,pos,velocity,dt,tuning);
+                    if (!back.Waiting) continue;
+                    Check(read.Y > 0 && read.X == 0, "continued prior read");
+                    ticks++;
+                }
+                Check(Math.Abs(ticks*dt-delay) <= dt && back.Reactions == (angle == 0 ? 0 : 1),
+                    "reaction " + angle);
+            }
+            var g = new Game(12);
+            g.Start();
+            g.Select(8,Coverage.Zero);
+            g.Snap();
+            g.Advance(1.7);
+            Check(g.Defense.Backs[2].Waiting && g.Defense.Backs[2].Velocity.Y > 4,
+                "carry the old read through a rounded cut");
+            g.Advance(.8);
+            Check(!g.Defense.Backs[2].Waiting && g.Defense.Backs[2].Reactions == 1 && g.Defense.Backs[0].Reactions == 0,
+                "one read per bend");
+            g.Select(8,Coverage.One);
+            Check(g.Defense.Backs[2].Reactions == 0 && g.Defense.Backs[2].Velocity == Vector2.Zero,
+                "fresh defense");
+        }
+
+        static void Lead()
+        {
+            foreach (Pass pass in new[]{ Pass.Lob, Pass.Touch, Pass.Bullet })
+            foreach (float spot in new[]{ 20f,99f })
+            foreach (float offset in new[]{ -.40f, 0, .65f, 1.7f })
+            {
+                var g = new Game(12);
+                g.Start();
+                if (spot > 20) g.Drive.Resolve(Outcome.Tackle,spot);
+                g.Select(offset > 1 ? 7 : 8,Coverage.One);
+                for (int i = 0; i < 6; i++) g.Defense.Players[i] = new Vector2(0, -100);
+                var route = g.Routes[2];
+                float speed = pass == Pass.Lob ? 18 : pass == Pass.Touch ? 25 : 35;
+                // Choose a desired arrival independently and solve backwards for the input.
+                double arrival = route.BreakTime+offset+.000137;
+                double press = arrival - Vector2.Distance(g.QB,route.At((float)arrival))/speed - Gesture.Windup;
+                Check(press > 0 && press < 4.55, "legal press");
+                g.Snap();
+                g.Advance(press);
+                g.Throw.Press(2,1,g.Time,true);
+                if (pass != Pass.Bullet) g.Throw.Lift(1);
+                if (pass == Pass.Touch) g.Throw.Press(2,2,g.Time+.1,true);
+                g.AdvanceTo(arrival+.0001);
+                Check((g.State == Phase.Run || g.Drive.Last == Outcome.Touchdown) &&
+                    Vector2.Distance(g.Ball,g.Receivers[2]) < .01f &&
+                    Vector2.Distance(g.Ball,route.At((float)arrival)) < .01f, "lead " + pass + offset);
+                if (spot == 99) Check(g.Drive.Last == Outcome.Touchdown, "immediate score");
+            }
+
+            // Wide curl gives the ball enough flight time to cross the entire plant and stop.
+            var curl = new Game(12);
+            curl.Start();
+            curl.Select(6,Coverage.Zero);
+            for (int i = 0; i < 6; i++) curl.Defense.Players[i] = new Vector2(0,-100);
+            curl.Snap();
+            curl.AdvanceTo(1.1123);
+            curl.Throw.Press(0,1,curl.Time,true);
+            curl.Throw.Lift(1);
+            Route plan = curl.Routes[0];
+            double end = curl.Throw.Release+Vector2.Distance(curl.QB,plan.At(10))/18;
+            curl.AdvanceTo(end+.0001);
+            Check(curl.Throw.Release < plan.BreakTime && end > plan.Duration &&
+                curl.State == Phase.Run && Vector2.Distance(curl.Ball,plan.At(10)) < .01f,
+                "anticipate curl settlement");
+        }
+
+        static void CatchAndPursuit()
+        {
+            const float dt = 1f/120;
+            foreach (var (play,target) in new[]{ (1,0),(8,2),(5,2),(6,0),(5,0) })
+            {
+                var g = new Game(12);
+                g.Start();
+                g.Select(play,Coverage.One);
+                for (int i = 0; i < 6; i++) g.Defense.Players[i] = new Vector2(0,-100);
+                Route route = g.Routes[target];
+                float t = play == 6 ? route.BreakTime+.3f : 2.75f;
+                Vector2 point = route.Sample(t,out var incoming);
+                double press = t-Vector2.Distance(g.QB,point)/35-Gesture.Windup;
+                g.Snap();
+                g.AdvanceTo(press);
+                g.Throw.Press(target,1,g.Time,true);
+                g.AdvanceTo(t+.0001);
+                Check(g.State == Phase.Run && Vector2.Distance(incoming,g.Velocities[target]) < .002f,
+                    "catch velocity " + play);
+                g.Advance(dt);
+                var velocity = g.Velocities[target];
+                if (incoming == Vector2.Zero)
+                    Check(velocity.Y > 0 && velocity.Y < .1f, "stationary launch");
+                else if (play == 1)
+                    Check(velocity.Y > 7.25f && velocity.Y < incoming.Y, "vertical carry");
+                else Check(Math.Sign(incoming.X) == Math.Sign(velocity.X) && Math.Abs(velocity.X) > 1,
+                    "lateral carry");
+                g.Advance(1);
+                Check(g.Velocities[target].Y > 4, "upfield recovery");
+            }
+
+            var defense = new Defense(Coverage.Zero,20,Movement.Coverage);
+            var positions = (Vector2[])defense.Players.Clone();
+            var velocities = new Vector2[6];
+            velocities[0] = Vector2.UnitY*6;
+            defense.Step(dt,positions,velocities,Phase.Live,Vector2.Zero,-1);
+            velocities[0] = Vector2.UnitX*6;
+            defense.Step(dt,positions,velocities,Phase.Live,Vector2.Zero,-1);
+            Check(defense.Backs[0].Waiting, "pending read");
+            var changed = defense.Backs[0];
+            changed.Read(1,positions[1],velocities[1],dt,Movement.Coverage);
+            Check(!changed.Waiting && changed.Assignment == 1, "new assignment clears delay");
+            defense.Possession();
+            Check(!defense.Backs[0].Waiting && defense.Backs[0].Assignment == -1, "possession overrides read");
+            var runner = new Vector2(0,40);
+            Check(Defense.Intercept(Vector2.Zero,runner,Vector2.UnitY*9,8.5f) == runner,
+                "unreachable intercept");
+            Check(Defense.Intercept(Vector2.Zero,runner,Vector2.UnitY*7,8.5f).Y == 50.5f,
+                "bounded lead");
+            Check(Defense.Intercept(Vector2.Zero,new Vector2(26,40),Vector2.UnitX*7,8.5f).X == Game.Side,
+                "sideline pursuit");
+            positions[0] = runner;
+            velocities[0] = Vector2.Zero;
+            defense.Players[0] = runner+Vector2.UnitX*1.3f;
+            defense.Backs[0].Velocity = Vector2.UnitX*8;
+            defense.Step(dt,positions,velocities,Phase.Run,runner,0);
+            Check(defense.Players[0].X > 1.3f, "overrun");
+            for (int i = 0; i < 150; i++) defense.Step(dt,positions,velocities,Phase.Run,runner,0);
+            Check(Vector2.Distance(defense.Players[0],runner) < 1.25f, "pursuit recovery");
+        }
+
+        static void Leverage()
+        {
+            foreach (Coverage shell in new[]{ Coverage.Zero,Coverage.One })
+            {
+                var right = new Game(5);
+                var left = new Game(5);
+                right.Start();
+                left.Start();
+                right.Select(2,shell);
+                left.Select(3,shell);
+                right.Snap();
+                left.Snap();
+                right.Advance(1);
+                left.Advance(1);
+                float bias = right.Defense.Players[4].X-20;
+                Check(shell == Coverage.Zero ? bias < 0 : bias > 0,"help leverage");
+                Check(Math.Abs(bias+left.Defense.Players[0].X+20) < .001f, "mirrored Flood leverage");
+            }
         }
 
         static void EventTiming()
@@ -217,21 +430,22 @@ namespace Quarterback
             {
                 foreach (float spot in new[]{20f, 99f})
                 {
-                    Route[] routes = Playbook.Build(p, spot);
+                    Route[] routes = Playbook.Build(p, spot, Movement.Receiver);
                     Check(routes.Length == 5, "assignments");
                     for (int i = 0; i < 5; i++)
                     {
                         var route = routes[i];
                         Check(route.At(0) == new Vector2(Playbook.Starts[i], spot), "alignment");
-                        float distance = 0;
-                        Vector2 prev = route.At(0);
+                        float time = 0;
                         foreach (var v in route.Points)
                         {
-                            distance += Vector2.Distance(prev, v);
-                            Check(Math.Abs(v.X) < Game.Side && v.Y <= 109 &&
-                                Vector2.Distance(route.At(distance / Route.Speed), v) < .001, "art path");
-                            prev = v;
+                            while (time < route.Duration && Vector2.Distance(route.At(time),v) > .01f)
+                                time += .001f;
+                            Check(Math.Abs(v.X) < Game.Side && v.Y <= 108 &&
+                                Vector2.Distance(route.At(time),v) <= .01f, "art path");
                         }
+                        Check(route.Sample(route.Duration+1,out var stop) == route.Points[route.Points.Count-1]
+                            && stop == Vector2.Zero, "settled");
                     }
                 }
                 for (int c = 0; c < 6; c++)
@@ -258,6 +472,10 @@ namespace Quarterback
         public static void Run()
         {
             Rules();
+            MovementChecks();
+            Lead();
+            CatchAndPursuit();
+            Leverage();
             Throws();
             Drives();
             VisibilityAndRoutes();
