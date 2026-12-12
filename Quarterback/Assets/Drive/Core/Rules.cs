@@ -43,7 +43,7 @@ namespace Quarterback
     // Time in seconds from snap. The caller advances the clock before processing new presses.
     public sealed class Gesture
     {
-        public const double Clock = 5, Windup = .45;
+        public const double Clock = 5, Windup = .37;
         public int Target { get; private set; } = -1;
         public double Release { get; private set; } = double.PositiveInfinity;
         public double Deadline => Math.Min(Clock, Release);

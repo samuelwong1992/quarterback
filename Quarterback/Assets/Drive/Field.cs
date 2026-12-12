@@ -140,13 +140,13 @@ namespace Quarterback
             for (int i = 0; i < 5; i++)
             {
                 var points = game.Routes[i].Points;
-                for (int j = 1; j < points.Length; j++)
+                for (int j = 1; j < points.Count; j++)
                 {
                     Vector3 a = World(points[j-1],.06f+i*.006f), b = World(points[j],a.y);
                     Vector3 delta = b-a;
                     if (delta.sqrMagnitude < .001f) continue;
                     Shape(art, Ink[i], (a+b)/2, new Vector3(.26f,.03f,delta.magnitude)).rotation = Quaternion.LookRotation(delta);
-                    if (j == points.Length-1)
+                    if (j == points.Count-1)
                         for (int sign = -1; sign <= 1; sign += 2)
                         {
                             Vector3 tail = Quaternion.Euler(0,sign*32,0)*delta.normalized;
@@ -167,6 +167,7 @@ namespace Quarterback
                 var t = players[i];
                 bool moving = (pos-t.position).sqrMagnitude > .00001f && game.State != Phase.Ready;
                 t.position = pos;
+                if (!trench) t.rotation = Quaternion.LookRotation(World(i < 5 ? game.Facing[i] : game.Defense.Backs[i-6].Facing));
                 float angle = moving ? 32*Mathf.Sin((float)game.Time*17+i) : 0;
                 legs[i*2].localRotation = Quaternion.Euler(angle,0,0);
                 legs[i*2+1].localRotation = Quaternion.Euler(-angle,0,0);

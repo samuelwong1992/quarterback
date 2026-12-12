@@ -64,18 +64,18 @@ namespace Quarterback
                 Label(new Rect(r.x,r.y,r.width,43),Playbook.Names[i],r.width < 155 ? 16 : 20,Color.white);
                 var routes = game.Card(i);
                 float dx = (r.width-14)/(2*Game.Side);
-                float dy = 136 / Mathf.Clamp(108-game.Drive.Spot, 20, 42);
+                float dy = 136 / Mathf.Max(108-game.Drive.Spot, 20);
                 Vector2 Map(System.Numerics.Vector2 v) => new Vector2(r.center.x+v.X*dx,r.yMax-31-(v.Y-game.Drive.Spot)*dy);
                 for (int k = 0; k*10*dy <= 137; k++)
                     Fill(new Rect(r.x+5,r.yMax-31-k*10*dy,r.width-10,1),new Color(1,1,1,.15f));
                 for (int j = 0; j < 5; j++)
                 {
                     var points = routes[j].Points;
-                    for (int k = 1; k < points.Length; k++)
+                    for (int k = 1; k < points.Count; k++)
                     {
                         Vector2 a = Map(points[k-1]), b = Map(points[k]);
                         Segment(a,b,colors[j],2.4f);
-                        if (k != points.Length-1) continue;
+                        if (k != points.Count-1) continue;
                         Vector2 d = (b-a).normalized;
                         Vector2 wing = new Vector2(-d.y,d.x)*4;
                         Segment(b,b-d*7+wing,colors[j],2);

@@ -13,7 +13,7 @@ Read [the game vision](game-vision.md), [first-drive specification](build-handof
 ## Keep these behaviours stable
 
 - Preserve the ten plays, five receiver assignments, six coverage shells, stationary quarterback and camera, engaged trench pair, controls, visibility rules and automatic run after catch.
-- Keep the five-second sack clock, 0.45-second windup and release winning an exact tie. Keep lob, touch and bullet speeds at 18, 25 and 35 yards per second respectively. Preserve arcs, contest rules, drops, scoring, tackles and boundary resolution. Evaluate timing before suggesting changes to these systems.
+- Keep the five-second sack clock, 0.37-second windup and release winning an exact tie. Keep lob, touch and bullet speeds at 18, 25 and 35 yards per second respectively. Preserve arcs, contest rules, drops, scoring, tackles and boundary resolution. Evaluate timing before suggesting changes to these systems.
 - Use yards and seconds. Retain the 120 Hz simulation, exact input timestamps and split steps at football events. Handle zero-duration steps. Keep movement independent of render rate and preserve seeded replay. Add no random reaction jitter.
 - Keep simulation in plain C# under [Core](../Quarterback/Assets/Drive/Core/). Use Unity presentation for facing and visual feedback. Avoid per-tick allocations, physics-driven route prediction and new asset dependencies. Include Unity metadata for added assets.
 
