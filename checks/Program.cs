@@ -43,6 +43,7 @@ foreach (var (play, receiver, shell, depth) in new[] {
 
 int plays = args.Contains("--classic") ? Playbook.PageSize : Playbook.Names.Length;
 var caught = new bool[plays,5];
+int attempts = 0, completions = 0, interceptions = 0, touchdowns = 0;
 foreach (double press in new[]{ .25,.85,1.65,2.45,4.55,Gesture.Clock-Gesture.Windup })
 {
     int[] outcomes = new int[8];
@@ -67,14 +68,20 @@ foreach (double press in new[]{ .25,.85,1.65,2.45,4.55,Gesture.Clock-Gesture.Win
         float catchSpot = Math.Min(100,game.Ball.Y);
         game.AdvanceTo(22);
         if (game.State != Phase.Resolution) throw new Exception("Unresolved play");
+        attempts++;
         outcomes[(int)game.Drive.Last]++;
         if (game.Drive.Last < Outcome.Tackle) continue;
         caught[p,r] = true;
         catches++;
         yards += game.Drive.Spot-catchSpot;
     }
+    completions += catches;
+    interceptions += outcomes[(int)Outcome.Interception];
+    touchdowns += outcomes[(int)Outcome.Touchdown];
     Console.WriteLine($"{press:F2}s outcomes in enum order {string.Join(", ",outcomes)}  catches {catches}  YAC {yards/catches:F2}");
 }
+Console.WriteLine($"{plays} plays: {completions}/{attempts} complete ({100.0*completions/attempts:F2}%), " +
+    $"{interceptions} interceptions, {touchdowns} touchdowns");
 for (int p = 0; p < plays; p++)
 for (int r = 0; r < 5; r++)
     if (!caught[p,r]) Console.WriteLine($"No catch for {Playbook.Names[p]} #{r+1}");

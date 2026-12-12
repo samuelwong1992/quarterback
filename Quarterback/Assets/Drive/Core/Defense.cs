@@ -202,7 +202,7 @@ namespace Quarterback
             return new V(Math.Clamp(point.X,-Game.Side,Game.Side),Math.Clamp(point.Y,0,100));
         }
 
-        public void Step(float dt, V[] receivers, V[] velocities, Phase phase, V ball, int target)
+        public void Step(float dt, V[] receivers, V[] velocities, Phase phase, V ball, int target, V? projectedBall = null)
         {
             if (dt <= 0) return;
             for (int i = 0; i < Players.Length; i++)
@@ -219,7 +219,7 @@ namespace Quarterback
                     back.Mode = Stance.Sprint;
                     aim = phase == Phase.Run
                         ? Intercept(here,receivers[target],velocities[target],settings.Pursuit)
-                        : ball;
+                        : projectedBall ?? ball;
                     speed = phase == Phase.Run ? settings.Pursuit : settings.Flight;
                 }
                 else

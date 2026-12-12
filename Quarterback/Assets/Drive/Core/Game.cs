@@ -144,6 +144,15 @@ namespace Quarterback
             return null;
         }
 
+        // Give coverage time to read the flight. Lead only along the released pass,
+        // never beyond the catch point. The nearby trigger still uses the actual ball.
+        public static V ProjectFlight(V origin, V ball, V destination, float duration)
+        {
+            float read = Math.Clamp((V.Distance(origin,ball)-8)/15,0,1);
+            V advance = (destination-origin)*(.15f*read/duration);
+            return advance.LengthSquared() >= V.DistanceSquared(ball,destination) ? destination : ball+advance;
+        }
+
         void Flight()
         {
             float t = (float)((simulated - Throw.Release) / (arrival - Throw.Release));
@@ -227,7 +236,10 @@ namespace Quarterback
                             Facing[i] = Facing[i]*MathF.Cos(turn)+right*MathF.Sin(turn);
                         }
                     }
-                Defense.Step(dt, Receivers, Velocities, State, Ball, Throw.Target);
+                V? projectedBall = State == Phase.Flight
+                    ? ProjectFlight(QB, Ball, landing, (float)(arrival-Throw.Release))
+                    : (V?)null;
+                Defense.Step(dt, Receivers, Velocities, State, Ball, Throw.Target, projectedBall);
                 if (State == Phase.Run) Run(dt);
                 else if (State == Phase.Flight) Flight();
                 else if (simulated >= limit)

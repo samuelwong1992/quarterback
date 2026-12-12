@@ -71,13 +71,20 @@ namespace Quarterback
                 Check(time <= 4.63 ? game.State == Phase.Flight :
                     game.State == Phase.Resolution && game.Drive.Last == Outcome.Sack, "deadline " + time);
             }
+            Vector2 target = new Vector2(0,36);
+            Vector2 shortBall = new Vector2(0,7);
+            Check(Game.ProjectFlight(Vector2.Zero,shortBall,target,2) == shortBall, "short pass stays direct");
+            Check(Math.Abs(Game.ProjectFlight(Vector2.Zero,new Vector2(0,24),target,2).Y-26.7f) < .001f,
+                "read developing flight");
+            Check(Game.ProjectFlight(Vector2.Zero,new Vector2(0,35),target,2) == target,
+                "no lead past catch");
             Check(Game.Contest(.1f, 3, 0) == null && Game.Contest(.1f, 2, 0) == Outcome.Interception &&
                 Game.Contest(.1f, 2.6f, 0) == Outcome.Batted, "height");
         }
 
         static void Drives()
         {
-            var game = new Game(3);
+            var game = new Game(11);
             Check(game.State == Phase.Menu, "menu");
             game.Start();
             for (int i = 0; i < 2; i++)

@@ -7,9 +7,9 @@ namespace Quarterback
     public sealed class Movement
     {
         public static readonly Movement Receiver = new Movement(7.6f, lateral: 16);
-        public static readonly Movement Coverage = new Movement(7.15f);
+        public static readonly Movement Coverage = new Movement(7.45f);
         public readonly float Speed, Brake, Lateral, Recovery, ReactionScale;
-        public readonly float Zone = 6.45f, Flight = 7.15f, Pursuit = 8.6f, Carrier = 7.25f;
+        public readonly float Zone = 6.85f, Flight = 7.5f, Pursuit = 8.6f, Carrier = 7.25f;
         readonly float[] times = { 0, .2f, .4f, .6f, .8f, 1, 1.4f };
         readonly float[] fractions = { 0, .3f, .55f, .73f, .85f, .93f, 1 };
         static readonly float[] angles = { 0, 30, 45, 90, 135, 160 };
