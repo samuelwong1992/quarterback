@@ -41,13 +41,14 @@ foreach (var (play, receiver, shell, depth) in new[] {
     Console.WriteLine();
 }
 
-var caught = new bool[10,5];
+int plays = args.Contains("--classic") ? Playbook.PageSize : Playbook.Names.Length;
+var caught = new bool[plays,5];
 foreach (double press in new[]{ .25,.85,1.65,2.45,4.55,Gesture.Clock-Gesture.Windup })
 {
     int[] outcomes = new int[8];
     double yards = 0;
     int catches = 0;
-    for (int p = 0; p < 10; p++)
+    for (int p = 0; p < plays; p++)
     for (int c = 0; c < 6; c++)
     for (int r = 0; r < 5; r++)
     for (int k = 0; k < 3; k++)
@@ -74,6 +75,6 @@ foreach (double press in new[]{ .25,.85,1.65,2.45,4.55,Gesture.Clock-Gesture.Win
     }
     Console.WriteLine($"{press:F2}s outcomes in enum order {string.Join(", ",outcomes)}  catches {catches}  YAC {yards/catches:F2}");
 }
-for (int p = 0; p < 10; p++)
+for (int p = 0; p < plays; p++)
 for (int r = 0; r < 5; r++)
     if (!caught[p,r]) Console.WriteLine($"No catch for {Playbook.Names[p]} #{r+1}");

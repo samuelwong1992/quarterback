@@ -284,6 +284,28 @@ namespace Quarterback
                 "anticipate curl settlement");
         }
 
+        static void DoubleMoveLead()
+        {
+            foreach (var (play,target) in new[]{ (15,2),(23,2),(24,1),(26,1),(28,3) })
+            foreach (float spot in new[]{ 20f,99f })
+            {
+                var game = new Game(12);
+                game.Start();
+                if (spot != 20) game.Drive.Resolve(Outcome.Tackle,spot);
+                game.Select(play,Coverage.Two);
+                for (int i = 0; i < 6; i++) game.Defense.Players[i] = new Vector2(0,-100);
+                game.Snap();
+                game.AdvanceTo(1.0317);
+                game.Throw.Press(target,1,game.Time,true);
+                game.Throw.Lift(1);
+                game.AdvanceTo(game.Throw.Release);
+                while (game.State == Phase.Flight && game.Time < 8) game.Advance(.0005);
+                Check(game.State == Phase.Run || game.Drive.Last == Outcome.Touchdown, "double move catch");
+                var receiver = game.Routes[target].At((float)game.Time);
+                Check(Vector2.Distance(game.Ball,receiver) < .01f, "double move lead " + Playbook.Names[play]);
+            }
+        }
+
         static void CatchAndPursuit()
         {
             const float dt = 1f/120;
@@ -426,9 +448,11 @@ namespace Quarterback
         {
             int[] counts = new int[8];
             int[] rates = { 30, 59, 60, 90, 120 };
-            Check(Playbook.Names.Length == 10, "play count");
-            for (int p = 0; p < 10; p++)
+            Check(Playbook.Pages.Length == 3 && Playbook.PageSize == 10 &&
+                Playbook.Names.Length == Playbook.Pages.Length * Playbook.PageSize, "play pages");
+            for (int p = 0; p < Playbook.Names.Length; p++)
             {
+                Check(Array.IndexOf(Playbook.Names,Playbook.Names[p]) == p, "unique play name");
                 foreach (float spot in new[]{20f, 99f})
                 {
                     Route[] routes = Playbook.Build(p, spot, Movement.Receiver);
@@ -475,13 +499,15 @@ namespace Quarterback
             Rules();
             MovementChecks();
             Lead();
+            DoubleMoveLead();
             CatchAndPursuit();
             Leverage();
             Throws();
             Drives();
             VisibilityAndRoutes();
             EventTiming();
-            string message = "Passed 900 scenarios and 4500 frame-rate replays. Baseline outcomes in enum order: " + Matrix();
+            int scenarios = Playbook.Names.Length * 6 * 5 * 3;
+            string message = $"Passed {scenarios} scenarios and {scenarios * 5} frame-rate replays. Baseline outcomes in enum order: " + Matrix();
 #if UNITY_EDITOR
             UnityEngine.Debug.Log(message);
 #else

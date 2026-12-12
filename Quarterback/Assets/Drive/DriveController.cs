@@ -62,7 +62,11 @@ namespace Quarterback
         ScreenOrientation orientation;
         int stickId = -1;
         Vector2 stick;
-        float yaw, pitch;
+        const float HorizontalGain = 1.06f;
+        float yaw, pitch, lastSensorYaw;
+        int playPage;
+        Rect PageTab(int page) => new Rect(12+page*108,12,102,56);
+        int PlayIndex(int slot) => playPage*Playbook.PageSize+slot;
 
         Rect Action => new Rect(Mid-116, 370, 232, 66);
         Rect Mode => new Rect(8, 8, 132, 52);
@@ -165,10 +169,14 @@ namespace Quarterback
                 if (calibrate)
                 {
                     reference = Quaternion.Inverse(attitude);
+                    lastSensorYaw = yaw;
                     calibrate = false;
                 }
                 Vector3 forward = baseline * reference * attitude * Vector3.forward;
-                yaw = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
+                // Scale only the change since calibration, including across +/-180 degrees.
+                float sensorYaw = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
+                yaw += HorizontalGain * Mathf.DeltaAngle(lastSensorYaw,sensorYaw);
+                lastSensorYaw = sensorYaw;
                 pitch = -Mathf.Asin(Mathf.Clamp(forward.y,-1,1)) * Mathf.Rad2Deg;
             }
             else
@@ -182,7 +190,7 @@ namespace Quarterback
                     if (kb.downArrowKey.isPressed) move.y++;
                     if (kb.upArrowKey.isPressed) move.y--;
                 }
-                yaw += move.x * 104 * Time.deltaTime;
+                yaw += move.x * 104 * HorizontalGain * Time.deltaTime;
                 pitch += move.y * 82 * Time.deltaTime;
             }
             pitch = Mathf.Clamp(pitch,-75,75);
@@ -286,10 +294,16 @@ namespace Quarterback
         {
             if (game.State == Phase.Playbook)
             {
-                for (int i = 0; i < 10; i++)
+                for (int page = 0; page < Playbook.Pages.Length; page++)
+                {
+                    if (!PageTab(page).Contains(p)) continue;
+                    playPage = page;
+                    return;
+                }
+                for (int i = 0; i < Playbook.PageSize; i++)
                 {
                     if (!Card(i).Contains(p)) continue;
-                    game.Select(i);
+                    game.Select(PlayIndex(i));
                     transform.position = Field.World(game.QB,2.15f);
                     ResetView();
                     field.Align(game);
@@ -302,7 +316,7 @@ namespace Quarterback
                 if (Action.Contains(p))
                 {
                     if (game.State == Phase.Resolution) game.Continue();
-                    else game.Start();
+                    else { playPage = 0; game.Start(); }
                 }
                 return;
             }
