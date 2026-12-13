@@ -99,6 +99,15 @@ namespace Quarterback
 
         void MainMenu()
         {
+            if (settingsOpen)
+            {
+                BackToMenu();
+                Heading(new Rect(0,130,width,70),"SETTINGS",48,Color.white,TextAnchor.MiddleCenter);
+                Box(RealismButton,field.Realism ? "REALISM MODE     ON" : "REALISM MODE     OFF",
+                    23,field.Realism ? Accent : Panel,field.Realism ? Navy : Color.white);
+                Label(new Rect(0,300,width,44),"Detailed players with animated strides and catches",18,Muted);
+                return;
+            }
             Rect first = ModeCard(MenuOption.QuickPlay);
             float left = first.x, y = first.y-48;
             for (int i=0; i<3; i++)
@@ -133,8 +142,7 @@ namespace Quarterback
             Box(new Rect(x,y-w*.05f,w*.58f,w*.10f),tag,Mathf.RoundToInt(w*.055f),tint,Navy);
             Heading(new Rect(x,y+w*.055f,w*.88f,w*.23f),title,
                 Mathf.RoundToInt(w*.18f),Color.white,TextAnchor.MiddleLeft);
-            if (option != MenuOption.Settings)
-                Chevron(new Vector2(card.xMax-w*.05f,y+w*.17f),1,tint);
+            Chevron(new Vector2(card.xMax-w*.05f,y+w*.17f),1,tint);
             bool wrap = font.wordWrap;
             font.wordWrap = true;
             LeftLabel(new Rect(x-3,y+w*.245f,w*.89f+6,w*.20f),detail,

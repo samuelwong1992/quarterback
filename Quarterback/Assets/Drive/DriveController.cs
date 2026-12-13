@@ -66,6 +66,9 @@ namespace Quarterback
         float yaw, pitch, lastSensorYaw;
         readonly VerticalScroll picker = PlayPicker.CreateScroll();
 
+        const string RealismKey = "RealismMode";
+        bool settingsOpen;
+        Rect RealismButton => new Rect(Mid-190,230,380,64);
         Rect HomeButton => new Rect(12,5,112,44);
         enum MenuOption { QuickPlay, LiveIt, PlayGame, Settings }
 
@@ -153,6 +156,7 @@ namespace Quarterback
             view.nearClipPlane = .08f;
             view.farClipPlane = 180;
             field = new Field();
+            field.SetRealism(PlayerPrefs.GetInt(RealismKey) == 1);
             transform.SetPositionAndRotation(new Vector3(0,8,4),Quaternion.Euler(12,0,0));
             sensor = AttitudeSensor.current;
             if (sensor != null)
@@ -336,6 +340,17 @@ namespace Quarterback
             {
                 if (shown != game.State) return;
                 if (shown == Phase.LiveIt) ReplayInput(id,p,timestamp,down,up,canceled);
+                else if (settingsOpen)
+                {
+                    if (down && HomeButton.Contains(p)) settingsOpen = false;
+                    else if (down && RealismButton.Contains(p))
+                    {
+                        field.SetRealism(!field.Realism);
+                        PlayerPrefs.SetInt(RealismKey,field.Realism ? 1 : 0);
+                        PlayerPrefs.Save();
+                    }
+                }
+                else if (down && ModeCard(MenuOption.Settings).Contains(p)) settingsOpen = true;
                 else if (down && ModeCard(MenuOption.PlayGame).Contains(p)) game.ChooseTeams();
                 else if (down && ModeCard(MenuOption.LiveIt).Contains(p)) OpenLibrary();
                 else if (down && ModeCard(MenuOption.QuickPlay).Contains(p))

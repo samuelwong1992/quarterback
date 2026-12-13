@@ -5,7 +5,7 @@ using V = System.Numerics.Vector2;
 namespace Quarterback
 {
     // All geometry is built in yards. Only the actors and the pre-snap overlay move.
-    sealed class Field
+    sealed partial class Field
     {
         public static readonly string[] Ink = { "FFDC54", "57FFFF", "FF90DC", "B1FF66", "FFAB53" };
         const string White = "F0FFFF", Blue = "1675FF", Red = "F74736", Navy = "102944";
@@ -391,7 +391,10 @@ namespace Quarterback
                     stride[i] += distance * Mathf.Lerp(5.6f,2.35f,pace) *
                         (Vector3.Dot(t.forward,World(velocity)) < 0 ? -1 : 1);
                 float cycle = stride[i]+i;
-                Pose(i,pace,cycle,trench,i == game.Throw.Target && game.State == Phase.Run);
+                if (Realism)
+                    PosePlayer(i,cycle,pace,trench,i == game.Throw.Target && (game.State == Phase.Flight || game.State == Phase.Run),
+                        game.SecondsFromArrival,World(game.QB)-pos);
+                else Pose(i,pace,cycle,trench,i == game.Throw.Target && game.State == Phase.Run);
             }
             bool flying = game.State == Phase.Flight;
             ball.gameObject.SetActive(flying || game.State == Phase.Run);
@@ -399,10 +402,12 @@ namespace Quarterback
             if (flying)
             {
                 ball.position = World(game.Ball,game.Height);
+                if (Realism) GuideCatch(game.SecondsFromArrival);
                 Vector3 travel = World(game.Ball-game.QB,game.Height-2);
                 if (travel.sqrMagnitude > .00001f)
                     ball.rotation = Quaternion.LookRotation(travel)*Quaternion.Euler(0,0,(float)game.Time*920);
             }
+            else if (game.State == Phase.Run && Realism) Carry(target);
             else if (game.State == Phase.Run)
             {
                 ball.position = torsos[target].TransformPoint(new Vector3(-.34f,1.18f,.31f));
@@ -461,12 +466,16 @@ namespace Quarterback
                 players[i].position = World(clip.At(p,time));
                 Vector3 forward = p <= 10 ? Vector3.forward : Vector3.back;
                 players[i].rotation = Quaternion.LookRotation(line || v.LengthSquared()<.25f ? forward : World(v));
-                Pose(i,Mathf.Clamp01(v.Length()/7.6f),time*16+i,line,p==clip.target && time>=clip.caught);
+                if (Realism)
+                    PosePlayer(i,time*16+i,Mathf.Clamp01(v.Length()/7.6f),line,p==clip.target,
+                        time-clip.caught,World(clip.At(0,clip.release))-players[i].position);
+                else Pose(i,Mathf.Clamp01(v.Length()/7.6f),time*16+i,line,p==clip.target && time>=clip.caught);
             }
             ball.gameObject.SetActive(time>=clip.release);
             if (time < clip.release) return;
             if (time >= clip.caught)
             {
+                if (Realism) { Carry(ReplaySlot(clip.target)); return; }
                 var receiver = torsos[ReplaySlot(clip.target)];
                 ball.position = receiver.TransformPoint(new Vector3(-.34f,1.18f,.31f));
                 ball.rotation = receiver.rotation*Quaternion.Euler(-28,0,0);
@@ -478,6 +487,7 @@ namespace Quarterback
             Vector3 end = World(clip.At(clip.target,clip.caught),1.4f);
             float rise = 5.36f*duration*duration;
             ball.position = Vector3.Lerp(start,end,u)+Vector3.up*(rise*u*(1-u));
+            if (Realism) GuideCatch(time-clip.caught);
             ball.rotation = Quaternion.LookRotation(end-start+Vector3.up*(rise*(1-2*u))) *
                             Quaternion.Euler(0,0,time*920);
         }
