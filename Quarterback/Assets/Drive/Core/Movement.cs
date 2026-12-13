@@ -10,20 +10,33 @@ namespace Quarterback
         public static readonly Movement Coverage = new Movement(7.45f);
         public readonly float Speed, Brake, Lateral, Recovery, ReactionScale;
         public readonly float Zone = 6.85f, Flight = 7.5f, Pursuit = 8.6f, Carrier = 7.25f;
-        readonly float[] times = { 0, .2f, .4f, .6f, .8f, 1, 1.4f };
-        readonly float[] fractions = { 0, .3f, .55f, .73f, .85f, .93f, 1 };
+        static readonly float[] times = { 0, .2f, .4f, .6f, .8f, 1, 1.4f };
+        static readonly float[] fractions = { 0, .3f, .55f, .73f, .85f, .93f, 1 };
         static readonly float[] angles = { 0, 30, 45, 90, 135, 160 };
         static readonly float[] retained = { 1, .9f, .8f, .55f, .35f, .15f };
         static readonly float[] delays = { 0, .08f, .12f, .18f, .22f, .25f };
 
         public Movement(float speed, float brake = 18, float lateral = 24,
-            float recovery = 1.1f, float reactionScale = 1)
+            float recovery = 1.1f, float reactionScale = 1, float pace = 1)
         {
             Speed = speed;
             Brake = brake;
             Lateral = lateral;
             Recovery = recovery;
             ReactionScale = reactionScale;
+            Zone *= pace;
+            Flight *= pace;
+            Pursuit *= pace;
+            Carrier *= pace;
+        }
+
+        public Movement Roll(Random random)
+        {
+            float Vary(float spread) => 1 + spread * (2 * (float)random.NextDouble() - 1);
+            // Keep pace consistent across phases. Roll agility and burst independently.
+            float pace = Vary(.06f);
+            return new Movement(Speed * pace, Brake * Vary(.12f), Lateral * Vary(.15f),
+                Recovery * Vary(.18f), ReactionScale * Vary(.30f), pace);
         }
 
         static float Lookup(float degrees, float[] values)

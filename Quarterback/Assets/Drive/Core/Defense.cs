@@ -17,13 +17,13 @@ namespace Quarterback
         readonly bool[] deepZone = new bool[6];
 
         public readonly Back[] Backs = new Back[6];
-        readonly Movement settings;
+        readonly Movement[] profiles = new Movement[6];
 
-        public Defense(Coverage shell, float spot, Movement settings)
+        public Defense(Coverage shell, float spot, Movement settings, Random physics = null)
         {
-            this.settings = settings;
             for (int i = 0; i < Backs.Length; i++)
             {
+                profiles[i] = physics == null ? settings : settings.Roll(physics);
                 Backs[i].ClearRead();
                 Backs[i].Facing = -V.UnitY;
             }
@@ -207,6 +207,7 @@ namespace Quarterback
             if (dt <= 0) return;
             for (int i = 0; i < Players.Length; i++)
             {
+                Movement settings = profiles[i];
                 ref Back back = ref Backs[i];
                 V here = Players[i];
                 bool match = man && i < 5;
@@ -255,7 +256,7 @@ namespace Quarterback
                 aim.X = Math.Clamp(aim.X,-Game.Side,Game.Side);
                 V delta = aim-here;
                 float limit = Math.Min(speed,MathF.Sqrt(2*settings.Brake*delta.Length()));
-                V next = settings.Steer(back.Velocity,delta,limit,dt);
+                V next = settings.Steer(back.Velocity,delta,limit,dt,settings.Recovery / Movement.Coverage.Recovery);
                 Players[i] += (back.Velocity+next)*(.5f*dt);
                 back.Velocity = next;
                 if (!watch && next.LengthSquared() > .01f) back.Facing = V.Normalize(next);
