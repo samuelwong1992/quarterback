@@ -385,6 +385,10 @@ namespace Quarterback
             }
         }
 
+        // The camera represents slot 0. Reuse the drive's six blue and seven red actors.
+        static int ReplaySlot(int p) => p <= 6 ? p-1 : p <= 10 ? p+6 : p <= 17 ? p-5 : p-1;
+        static bool ReplayLineman(int p) => p >= 6 && p <= 14;
+
         public void ReplayActive(bool active)
         {
             if (active && players[13] == null)
@@ -392,6 +396,10 @@ namespace Quarterback
                 BuildTeam(13,4,Blue,White);
                 BuildTeam(17,4,Red,Navy);
             }
+            // Restore shared actors to full height when leaving replay.
+            Vector3 lineScale = active ? new Vector3(1,.94f,1) : Vector3.one;
+            for (int p=1; p<22; p++)
+                if (ReplayLineman(p)) players[ReplaySlot(p)].localScale = lineScale;
             for (int i=13; i<21; i++) players[i].gameObject.SetActive(active);
             art.gameObject.SetActive(false);
             halo.gameObject.SetActive(false);
@@ -400,13 +408,11 @@ namespace Quarterback
 
         public void Replay(ReplayClip clip, float time)
         {
-            // The camera represents slot 0. Reuse the drive's six blue and seven red actors.
-            int Slot(int p) => p <= 6 ? p-1 : p <= 10 ? p+6 : p <= 17 ? p-5 : p-1;
             for (int p=1; p<22; p++)
             {
-                int i = Slot(p);
+                int i = ReplaySlot(p);
                 V v = (clip.At(p,time+.07f)-clip.At(p,time-.07f))/.14f;
-                bool line = p >= 6 && p <= 14;
+                bool line = ReplayLineman(p);
                 players[i].position = World(clip.At(p,time));
                 Vector3 forward = p <= 10 ? Vector3.forward : Vector3.back;
                 players[i].rotation = Quaternion.LookRotation(line || v.LengthSquared()<.25f ? forward : World(v));
@@ -416,7 +422,7 @@ namespace Quarterback
             if (time < clip.release) return;
             if (time >= clip.caught)
             {
-                var receiver = torsos[Slot(clip.target)];
+                var receiver = torsos[ReplaySlot(clip.target)];
                 ball.position = receiver.TransformPoint(new Vector3(-.34f,1.18f,.31f));
                 ball.rotation = receiver.rotation*Quaternion.Euler(-28,0,0);
                 return;

@@ -128,7 +128,7 @@ namespace Quarterback
                 elapsed = Mathf.Min(clip.Duration,elapsed+Time.unscaledDeltaTime*speed);
                 if (elapsed >= clip.Duration) playing = false;
             }
-            transform.position = Field.World(clip.At(0,elapsed),1.92f);
+            transform.position = Field.World(clip.At(0,elapsed),2.03f);
             field.Replay(clip,elapsed);
         }
 
