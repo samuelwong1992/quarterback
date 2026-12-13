@@ -6,54 +6,78 @@ namespace Quarterback
 {
     public sealed partial class DriveController
     {
-        readonly List<ReplayClip> library = new();
+        readonly List<ReplayClip> tracked = new(), practice = new();
+        bool showPractice;
+        List<ReplayClip> Library => showPractice ? practice : tracked;
+        Rect LibraryTab(bool drills) => new Rect(width-(drills ? 159 : 314),5,147,44);
         ReplayClip clip;
-        bool browsing, playing;
-        const float LibraryTop = 72, RowPitch = 94;
+        bool playing;
+        const float LibraryTop = 64, RowPitch = 119;
         readonly VerticalScroll replayScroll = new VerticalScroll(LibraryTop,H-LibraryTop);
         int scrubId = -1;
         float elapsed, speed = 1;
-        Rect LibraryButton => new Rect(216,4,132,42);
         Rect Row(int i) => new Rect(22,i*RowPitch-replayScroll.Offset,width-44,RowPitch-10);
         Rect Timeline => new Rect(22,407,width-44,54);
         Rect Transport(int i) => new Rect(16+i*(width-24)/4,466,(width-24)/4-8,58);
 
         void OpenLibrary()
         {
-            picker.Cancel();
-            browsing = true;
-            if (library.Count != 0) return;
+            game.LiveIt();
+            if (tracked.Count + practice.Count != 0)
+            {
+                SelectLibrary(false);
+                return;
+            }
             foreach (var asset in Resources.LoadAll<TextAsset>("Replays"))
             {
                 try
                 {
                     var item = JsonUtility.FromJson<ReplayClip>(asset.text);
-                    if (item != null && item.Valid() &&
-                        !library.Exists(c => c.gameId == item.gameId && c.playId == item.playId))
-                        library.Add(item);
-                    else Debug.LogWarning("Invalid or duplicate replay " + asset.name);
+                    if (item == null || !item.Valid())
+                    {
+                        Debug.LogWarning("Invalid replay " + asset.name);
+                        continue;
+                    }
+                    var list = item.Practice ? practice : tracked;
+                    if (list.Exists(c => c.gameId == item.gameId && c.playId == item.playId))
+                        Debug.LogWarning("Duplicate replay " + asset.name);
+                    else list.Add(item);
                 }
                 catch (ArgumentException) { Debug.LogWarning("Unreadable replay " + asset.name); }
             }
-            library.Sort((a,b) => string.CompareOrdinal(a.title,b.title));
-            replayScroll.SetContentHeight(library.Count*RowPitch);
+            tracked.Sort((a,b) => string.CompareOrdinal(a.title,b.title));
+            practice.Sort((a,b) => string.CompareOrdinal(a.title,b.title));
+            SelectLibrary(false);
+        }
+
+        void SelectLibrary(bool drills)
+        {
+            showPractice = drills;
+            replayScroll.Cancel();
+            replayScroll.Scroll(-replayScroll.Offset);
+            replayScroll.SetContentHeight(Library.Count*RowPitch);
         }
 
         void ReplayInput(int id, Vector2 p, double timestamp, bool down, bool up, bool canceled)
         {
             if (clip == null)
             {
-                if (down && Mode.Contains(p))
+                if (down && HomeButton.Contains(p))
                 {
                     replayScroll.Cancel();
-                    browsing = false;
+                    game.Home();
+                    return;
+                }
+                if (down && (LibraryTab(false).Contains(p) || LibraryTab(true).Contains(p)))
+                {
+                    SelectLibrary(LibraryTab(true).Contains(p));
                     return;
                 }
                 if (!replayScroll.Pointer(id,p.x,p.y,timestamp,down,up,canceled)) return;
                 p.y -= LibraryTop;
                 int index = Mathf.FloorToInt((p.y+replayScroll.Offset)/RowPitch);
-                if (index < 0 || index >= library.Count || !Row(index).Contains(p)) return;
-                clip = library[index];
+                if (index < 0 || index >= Library.Count || !Row(index).Contains(p)) return;
+                clip = Library[index];
                 field.ReplayActive(true);
                 elapsed = 0;
                 speed = 1;
@@ -65,6 +89,7 @@ namespace Quarterback
             {
                 if (Transport(3).Contains(p))
                 {
+                    playing = false;
                     clip = null;
                     field.ReplayActive(false);
                     ResetView();
@@ -111,57 +136,52 @@ namespace Quarterback
         {
             if (clip == null)
             {
-                Fill(new Rect(0,0,width,H),Navy);
-                Box(Mode,"PLAYBOOK",16,Panel,Color.white);
-                Label(new Rect(148,8,width-296,52),"QB REPLAY",26,Accent);
-                Label(Center,library.Count+" PLAYS",16,Muted);
+                BackToMenu();
+                Heading(new Rect(144,0,210,50),"LIVE IT",32,Ice,TextAnchor.MiddleLeft);
+                Box(LibraryTab(false),"REAL PLAYS  "+tracked.Count,15,showPractice ? Panel : Ice,showPractice ? Muted : Navy);
+                Box(LibraryTab(true),"PRACTICE  "+practice.Count,15,showPractice ? Ice : Panel,showPractice ? Navy : Muted);
                 GUI.BeginGroup(new Rect(0,LibraryTop,width,replayScroll.Height));
                 int first = Mathf.FloorToInt(replayScroll.Offset/RowPitch);
-                for (int i=first; i<library.Count; i++)
+                for (int i=first; i<Library.Count; i++)
                 {
                     Rect r = Row(i);
                     if (r.y >= replayScroll.Height) break;
-                    ReplayClip item = library[i];
+                    ReplayClip item = Library[i];
                     Fill(r,Panel);
-                    Fill(new Rect(r.x,r.y,5,r.height),Accent);
+                    Fill(new Rect(r.x,r.y,4,r.height),Ice);
                     bool iconic = !string.IsNullOrEmpty(item.iconicDescription);
-                    Label(new Rect(r.x+10,r.y+(iconic ? 0 : 6),r.width-110,iconic ? 28 : 36),item.title,22,Color.white);
-                    Label(new Rect(r.x+10,r.y+(iconic ? 27 : 42),r.width-110,iconic ? 21 : 30),item.context,16,Muted);
-                    Label(new Rect(r.xMax-100,r.y,96,iconic ? 48 : 84),item.Duration.ToString("0.0")+" s",20,Accent);
+                    float y = r.y+(iconic ? 4 : 23);
+                    Heading(new Rect(r.x+18,y,r.width-134,34),item.title.ToUpperInvariant(),26,Color.white,TextAnchor.MiddleLeft);
+                    LeftLabel(new Rect(r.x+18,y+34,r.width-36,24),item.context,15,Ice);
+                    Label(new Rect(r.xMax-114,y,80,34),item.Duration.ToString("0.0")+" s",17,Muted);
+                    Heading(new Rect(r.xMax-38,y,28,34),">",24,Ice);
                     if (iconic)
                     {
                         bool wrap = font.wordWrap;
                         font.wordWrap = true;
-                        Label(new Rect(r.x+10,r.y+47,r.width-20,37),item.iconicDescription,14,Accent);
+                        LeftLabel(new Rect(r.x+18,y+58,r.width-36,41),item.iconicDescription,15,Muted);
                         font.wordWrap = wrap;
                     }
                 }
                 GUI.EndGroup();
-                ScrollIndicator(replayScroll);
-                if (library.Count == 0) Label(new Rect(0,225,width,60),"No valid replay files",20,Muted);
+                ScrollIndicator(replayScroll,Ice);
+                if (Library.Count == 0) Label(new Rect(0,225,width,60),"No valid replay files",20,Muted);
                 return;
             }
-            Box(Mode,motion ? "MOTION" : "JOYSTICK",17,Panel,SensorReady ? Color.white : Muted);
-            Box(Center,"RECENTER",17,Panel,Color.white);
+            LookControls();
             Box(new Rect(148,8,width-296,52),clip.title,17,Navy,Color.white);
-            if (!motion)
-            {
-                Fill(Pad,Panel);
-                Vector2 knob = Pad.center+stick*42;
-                Fill(new Rect(knob.x-16,knob.y-16,32,32),Accent);
-            }
             var bar = Timeline;
             Fill(bar,Navy);
             Fill(new Rect(bar.x,bar.y+40,bar.width,4),Muted);
             float x = bar.width*elapsed/clip.Duration;
-            Fill(new Rect(bar.x,bar.y+40,x,4),Accent);
+            Fill(new Rect(bar.x,bar.y+40,x,4),Ice);
             Fill(new Rect(bar.x+bar.width*clip.release/clip.Duration-1,bar.y+36,2,12),Color.white);
             Fill(new Rect(bar.x+bar.width*clip.caught/clip.Duration-1,bar.y+36,2,12),Color.white);
             Fill(new Rect(bar.x+x-5,bar.y+33,10,18),Color.white);
             string stage = elapsed >= clip.Duration ? "END" : elapsed >= clip.caught ? "CATCH" :
                            elapsed >= clip.release ? "PASS" : "POCKET";
-            Label(new Rect(bar.x,bar.y,bar.width,32),$"{stage}     {elapsed:0.00} / {clip.Duration:0.00} s",16,Accent);
-            Box(Transport(0),playing ? "PAUSE" : elapsed == 0 ? "SNAP" : elapsed >= clip.Duration ? "REPLAY" : "RESUME",18,Accent,Navy);
+            Label(new Rect(bar.x,bar.y,bar.width,32),$"{stage}     {elapsed:0.00} / {clip.Duration:0.00} s",16,Ice);
+            Box(Transport(0),playing ? "PAUSE" : elapsed == 0 ? "SNAP" : elapsed >= clip.Duration ? "REPLAY" : "RESUME",18,Ice,Navy);
             Box(Transport(1),"RESET",18,Panel,Color.white);
             Box(Transport(2),speed+"x",18,Panel,Color.white);
             Box(Transport(3),"LIBRARY",18,Panel,Color.white);

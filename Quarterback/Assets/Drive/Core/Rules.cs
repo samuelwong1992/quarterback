@@ -2,7 +2,7 @@ using System;
 
 namespace Quarterback
 {
-    public enum Phase { Menu, Playbook, Ready, Live, Flight, Run, Resolution, Result }
+    public enum Phase { Menu, Playbook, Ready, Live, Flight, Run, Resolution, Result, LiveIt }
     public enum Outcome { Sack, Drop, Batted, Interception, Tackle, Sideline, Safety, Touchdown }
     public enum Pass { Lob, Touch, Bullet }
 

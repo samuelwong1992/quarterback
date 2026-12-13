@@ -32,7 +32,7 @@ The quarterback remains stationary. The first milestone is a simple playable gam
 
 ## Screens and HUD
 
-- A simple main menu offers Start Drive; the win/loss screen offers Play Again.
+- The main menu offers Play Now for an 80-yard drive and Live It for first-person replays. The result screen offers Play Again and Menu.
 - The initial version is offline and single-player, with no account or login. No tutorial or audio is required initially; both can be added later.
 - Support landscape layouts on both iPhone and iPad. Android is a potential future platform, not a first-version deliverable; avoid unnecessary platform lock-in.
 - Before the snap, show down and distance, field position, a first-down marker on the field, and receiver indicators, alongside the route art and necessary controls.

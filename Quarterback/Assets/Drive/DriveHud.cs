@@ -4,12 +4,86 @@ namespace Quarterback
 {
     public sealed partial class DriveController
     {
-        static readonly Color Navy = new Color32(8,22,39,247);
-        static readonly Color Panel = new Color32(21,46,69,244);
-        static readonly Color Accent = new Color32(186,255,83,255);
-        static readonly Color Muted = new Color32(151,184,206,255);
+        static readonly Color Navy = new Color32(7,14,28,255);
+        static readonly Color Panel = new Color32(23,37,58,248);
+        static readonly Color Accent = new Color32(206,255,45,255);
+        static readonly Color Muted = new Color32(170,190,213,255);
         readonly Color[] colors = new Color[5];
-        GUIStyle font;
+        static readonly Color Ice = new Color32(103,207,255,255);
+        GUIStyle font, display;
+        Texture2D modeArt, fade;
+
+        void Heading(Rect r, string text, int size, Color ink, TextAnchor anchor = TextAnchor.MiddleCenter)
+        {
+            display.alignment = anchor;
+            display.fontSize = size;
+            display.normal.textColor = ink;
+            GUI.Label(r,text,display);
+        }
+
+        void BackToMenu()
+        {
+            Box(HomeButton,"   MENU",16,Panel,Color.white);
+            Chevron(HomeButton.center+Vector2.left*36,-1,Color.white);
+        }
+
+        static void Chevron(Vector2 tip, float direction, Color ink)
+        {
+            Segment(tip,tip+new Vector2(-direction*7,-7),ink,3);
+            Segment(tip,tip+new Vector2(-direction*7,7),ink,3);
+        }
+
+        void MainMenu()
+        {
+            if (modeArt == null) modeArt = Resources.Load<Texture2D>("Modes");
+            if (fade == null)
+            {
+                fade = new Texture2D(1,128,TextureFormat.RGBA32,false) { wrapMode = TextureWrapMode.Clamp };
+                for (int y=0; y<128; y++)
+                {
+                    Color ink = Navy;
+                    ink.a = Mathf.SmoothStep(1,0,Mathf.InverseLerp(14,78,y));
+                    fade.SetPixel(0,y,ink);
+                }
+                fade.Apply(false,true);
+            }
+            float left = ModeCard(false).x;
+            for (int i=0; i<3; i++)
+                Segment(new Vector2(left+4+i*11,66),new Vector2(left+15+i*11,32),Accent,7);
+            Heading(new Rect(left+49,16,300,62),"QUARTERBACK",44,Color.white,TextAnchor.MiddleLeft);
+            Label(new Rect(width-left-168,25,168,50),"SELECT MODE",17,Muted);
+            DrawMode(false);
+            DrawMode(true);
+        }
+
+        void DrawMode(bool replay)
+        {
+            Rect card = ModeCard(replay);
+            Color tint = replay ? Ice : Accent;
+            Fill(card,Panel);
+            // Each half of the sheet is a portrait. Keep the helmet in frame on wide phones.
+            Rect art = new Rect(card.x+1,card.y+1,card.width-2,card.height-2);
+            float visible = Mathf.Min(1,art.height*0.92f/art.width);
+            GUI.DrawTextureWithTexCoords(art,modeArt,new Rect(replay ? .502f : .002f,1-visible,.496f,visible));
+            GUI.DrawTexture(art,fade);
+            float x = card.x+22;
+            string tag = replay ? "QB REPLAY" : game.CanResume ? "RESUME DRIVE" : "80-YARD DRIVE";
+            Box(new Rect(x,card.y+239,140,27),tag,14,tint,Navy);
+            Heading(new Rect(x-2,card.y+260,card.width-30,80),replay ? "LIVE IT" : "PLAY NOW",
+                60,Color.white,TextAnchor.MiddleLeft);
+            string detail = replay ? "Relive real plays as the QB." :
+                game.CanResume ? Situation() : "Call the play and lead the drive.";
+            LeftLabel(new Rect(x,card.y+344,card.width-32,40),detail,16,Color.white);
+            Chevron(new Vector2(card.xMax-23,card.y+305),1,tint);
+            Fill(new Rect(card.x,card.yMax-5,card.width,5),tint);
+        }
+
+        void LeftLabel(Rect area, string text, int size, Color ink)
+        {
+            font.alignment = TextAnchor.MiddleLeft;
+            Label(area,text,size,ink);
+            font.alignment = TextAnchor.MiddleCenter;
+        }
 
         static void Fill(Rect area, Color color)
         {
@@ -23,6 +97,11 @@ namespace Quarterback
             font.fontSize = size;
             font.normal.textColor = color;
             GUI.Label(area,value,font);
+        }
+
+        static void Rounded(Rect area, Color color, float radius)
+        {
+            GUI.DrawTexture(area,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,color,0,radius);
         }
 
         void Box(Rect rect, string value, int size, Color bg, Color fg)
@@ -62,6 +141,7 @@ namespace Quarterback
 
         void OnDestroy()
         {
+            if (fade != null) Destroy(fade);
             foreach (var diagram in diagrams)
                 if (diagram.image != null) Destroy(diagram.image);
         }
@@ -133,10 +213,9 @@ namespace Quarterback
 
         void PlayCards()
         {
-            Fill(new Rect(0,0,width,H),Navy);
-            Label(new Rect(12,4,226,44),"CALL A PLAY",26,Color.white);
-            Box(LibraryButton,"QB REPLAY",16,Accent,Navy);
-            Label(new Rect(width-340,4,330,44),Situation(),21,Accent);
+            BackToMenu();
+            Heading(new Rect(144,0,208,50),"CALL A PLAY",32,Color.white,TextAnchor.MiddleLeft);
+            Label(new Rect(width-340,4,330,44),Situation(),20,Accent);
             for (int i = 0; i < PlayPicker.Columns; i++)
             {
                 Rect column = Card(i);
@@ -152,8 +231,8 @@ namespace Quarterback
                 int play = PlayPicker.PlayAt(slot);
                 Fill(r,Panel);
                 Rect field = new Rect(r.x+5,r.y+37,r.width-10,r.height-42);
-                Fill(field,new Color32(11,43,55,255));
-                Label(new Rect(r.x,r.y,r.width,36),Playbook.Names[play],20,Color.white);
+                Fill(field,new Color32(13,27,42,255));
+                Heading(new Rect(r.x,r.y,r.width,36),Playbook.Names[play].ToUpperInvariant(),23,Color.white);
                 var routes = game.Card(play);
                 float spot = game.Drive.Spot;
                 float depth = PlayPicker.Depth(routes,spot);
@@ -176,47 +255,49 @@ namespace Quarterback
                 }
             }
             GUI.EndGroup();
-            ScrollIndicator(picker);
+            ScrollIndicator(picker,Accent);
         }
 
-        void ScrollIndicator(VerticalScroll scroll)
+        void ScrollIndicator(VerticalScroll scroll, Color tint)
         {
             if (scroll.MaxScroll <= 0) return;
             float track = scroll.Height-12;
             float thumb = track*scroll.Height/(scroll.MaxScroll+scroll.Height);
             Fill(new Rect(width-11,scroll.Top+4,5,track),Panel);
-            Fill(new Rect(width-11,scroll.Top+4+(track-thumb)*scroll.Offset/scroll.MaxScroll,5,thumb),Accent);
+            Fill(new Rect(width-11,scroll.Top+4+(track-thumb)*scroll.Offset/scroll.MaxScroll,5,thumb),tint);
         }
 
         void Scoreboard()
         {
-            bool menu = game.State == Phase.Menu;
             bool result = game.State == Phase.Result;
             var s = game.Drive;
-            string title = "QUARTERBACK", detail = "ONE DRIVE    /    80 YARDS", action = "START DRIVE";
-            if (!menu)
-            {
-                bool win = s.Last == Outcome.Touchdown;
-                string reason = win ? "TOUCHDOWN" : s.Last == Outcome.Interception ? "INTERCEPTION" :
-                    s.Last == Outcome.Safety ? "SAFETY" : "TURNOVER ON DOWNS";
-                if (result)
-                {
-                    title = win ? "DRIVE WON" : "DRIVE LOST";
-                    detail = reason;
-                    action = "PLAY AGAIN";
-                }
-                else
-                {
-                    title = new[]{"SACK","DROPPED","BATTED DOWN","INTERCEPTION","TACKLED","OUT OF BOUNDS","SAFETY","TOUCHDOWN"}[(int)s.Last];
-                    detail = (s.Gain == 0 ? "" : s.Gain.ToString("+0.#;-0.#")+" YD    /    ") + (s.Over ? reason : Situation());
-                    action = s.Over ? "DRIVE RESULT" : "NEXT PLAY";
-                }
-            }
-            Fill(new Rect(0,0,width,H),new Color(.02f,.06f,.12f,.62f));
-            Fill(new Rect(Mid-230,142,460,4),Accent);
-            Label(new Rect(0,153,width,94),title,58,Color.white);
-            Label(new Rect(0,245,width,54),detail,24,Accent);
-            Box(Action,action,24,Accent,Navy);
+            bool win = s.Last == Outcome.Touchdown;
+            string reason = win ? "TOUCHDOWN" : s.Last == Outcome.Interception ? "INTERCEPTION" :
+                s.Last == Outcome.Safety ? "SAFETY" : "TURNOVER ON DOWNS";
+            string title = result ? (win ? "DRIVE WON" : "DRIVE LOST") :
+                new[]{"SACK","DROPPED","BATTED DOWN","INTERCEPTION","TACKLED","OUT OF BOUNDS","SAFETY","TOUCHDOWN"}[(int)s.Last];
+            string detail = result ? reason : (s.Gain == 0 ? "" : s.Gain.ToString("+0.#;-0.#")+" YD    /    ")
+                + (s.Over ? reason : Situation());
+            string action = result ? "PLAY AGAIN" : s.Over ? "DRIVE RESULT" : "NEXT PLAY";
+            if (result) BackToMenu();
+            Color tint = s.Over && !win ? ReadColors[2] : Accent;
+            Fill(new Rect(Mid-266,114,532,208),Navy);
+            Fill(new Rect(Mid-266,114,532,5),tint);
+            Label(new Rect(Mid-200,133,400,32),result ? "FINAL RESULT" : "PLAY RESULT",16,Muted);
+            Heading(new Rect(0,158,width,88),title,66,Color.white);
+            Label(new Rect(0,247,width,48),detail,21,tint);
+            Box(Action,action,22,Accent,Navy);
+        }
+
+        void LookControls()
+        {
+            Box(Mode,motion ? "MOTION" : "JOYSTICK",17,Panel,SensorReady ? Color.white : Muted);
+            Box(Center,"RECENTER",17,Panel,Color.white);
+            if (motion) return;
+            // Match the circular range of the thumb stick.
+            Rounded(Pad,new Color(.03f,.1f,.18f,.68f),62);
+            Vector2 p = Pad.center+stick*42;
+            Rounded(new Rect(p.x-21,p.y-21,42,42),Color.white,21);
         }
 
         void Hud()
@@ -246,24 +327,20 @@ namespace Quarterback
                     Fill(new Rect(p.x-5,p.y-5,10,10),new Color(1,.63f,.08f));
                 }
             }
-            Box(Mode,motion ? "MOTION" : "JOYSTICK",18,Panel,SensorReady ? Color.white : Muted);
-            Box(Center,"RECENTER",18,Panel,Color.white);
-            if (!motion)
-            {
-                Box(Hand,right ? "RIGHT" : "LEFT",17,Panel,Accent);
-                Fill(Pad,new Color(.03f,.1f,.18f,.62f));
-                Vector2 p = Pad.center+stick*42;
-                Fill(new Rect(p.x-21,p.y-21,42,42),Color.white);
-            }
+            LookControls();
+            if (!motion) Box(Hand,right ? "RIGHT" : "LEFT",17,Panel,Accent);
             if (ready)
             {
                 Box(new Rect(Mid-155,68,310,43),Situation(),21,Navy,Color.white);
-                Box(Snap,"SNAP",26,Accent,Navy);
+                Rounded(Snap,Accent,12);
+                Heading(Snap,"SNAP",34,Navy);
             }
             if (live)
             {
                 float left = (float)(Gesture.Clock-game.Time);
-                Box(new Rect(Mid-58,8,116,52),left.ToString("0.00"),29,Navy,left < 1 ? colors[2] : Accent);
+                Color timer = left < 1 ? colors[2] : Accent;
+                Box(new Rect(Mid-58,8,116,52),left.ToString("0.00"),29,Navy,timer);
+                Fill(new Rect(Mid-58,8,116*left/(float)Gesture.Clock,4),timer);
                 if (target >= 0)
                     Fill(new Rect(Mid-58,60,116*(float)(1-(game.Throw.Release-game.Time)/Gesture.Windup),5),colors[target]);
             }
@@ -275,10 +352,10 @@ namespace Quarterback
                     bool enabled = target < 0 ? eligible[i] : i == target;
                     Rect r = Button(i);
                     Color tint = enabled ? colors[i] : Muted;
-                    Fill(r,i == target ? Color.white : Navy);
-                    Rect face = new Rect(r.x+3,r.y+3,r.width-6,r.height-10);
-                    Box(face,Numbers[i],42,enabled ? tint : Panel,enabled ? Navy : Muted);
-                    Fill(new Rect(face.x,face.yMax+1,face.width,4),tint*.75f);
+                    Rounded(r,i == target ? Color.white : Navy,14);
+                    Rect face = new Rect(r.x+4,r.y+4,r.width-8,r.height-10);
+                    Rounded(face,enabled ? tint : Panel,11);
+                    Heading(face,Numbers[i],50,enabled ? Navy : Muted);
                 }
         }
 
@@ -288,11 +365,19 @@ namespace Quarterback
             if (font == null)
             {
                 font = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+                display = new GUIStyle { font = Resources.Load<Font>("Display"), clipping = TextClipping.Clip };
                 for (int i = 0; i < 5; i++) ColorUtility.TryParseHtmlString("#"+Field.Ink[i],out colors[i]);
             }
             var previous = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(new Vector3(safe.xMin,Screen.height-safe.yMax,0),Quaternion.identity,new Vector3(scale,scale,1));
-            if (browsing) ReplayHud();
+            Rect screen = new Rect(-safe.xMin/scale,(safe.yMax-Screen.height)/scale,Screen.width/scale,Screen.height/scale);
+            if (game.State == Phase.Menu || game.State == Phase.Playbook ||
+                (game.State == Phase.LiveIt && clip == null)) Fill(screen,Navy);
+            else if (game.State == Phase.Result || game.State == Phase.Resolution)
+                Fill(screen,new Color(.02f,.04f,.09f,.72f));
+
+            if (game.State == Phase.Menu) MainMenu();
+            else if (game.State == Phase.LiveIt) ReplayHud();
             else if (OnField) Hud();
             else if (game.State == Phase.Playbook) PlayCards();
             else Scoreboard();
