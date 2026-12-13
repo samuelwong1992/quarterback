@@ -220,7 +220,7 @@ namespace Quarterback
             Check(stats.Attempts == 1 && stats.Completions == 0 && stats.AverageYac == 0 &&
                 stats.AverageAir == 0, "interception counts as attempt");
 
-            var game = new Game(11);
+            var game = new Game(11, Movement.Receiver, Movement.Coverage);
             Check(game.State == Phase.Menu, "menu");
             game.LiveIt();
             Check(game.State == Phase.LiveIt && game.Drive == null, "direct replay entry");
@@ -289,7 +289,7 @@ namespace Quarterback
             g.Start();
             var original = g.Card(1);
             g.Select(1, Coverage.One);
-            Check(ReferenceEquals(original,g.Routes), "card matches movement");
+            Check(original[0].At(0) == g.Routes[0].At(0), "card matches movement");
             // A defender in the throwing lane can contest the ball, but cannot veto the press.
             g.Defense.Players[0] = Vector2.Lerp(g.QB,g.Receivers[0],.5f);
             g.Throw.Press(0,1,0,true);
@@ -299,7 +299,7 @@ namespace Quarterback
             var compressed = g.Card(1);
             Check(compressed != original && compressed[0].At(10).Y == 108, "goal line card");
             g.Select(1, Coverage.Two);
-            Check(ReferenceEquals(compressed,g.Routes), "goal line movement matches card");
+            Check(compressed[0].At(10) == g.Routes[0].At(10), "goal line movement matches card");
             g.Snap();
             g.Advance(.3);
             Check(g.Defense.Players[4].Y > 106, "deep responsibility near goal");
@@ -524,12 +524,30 @@ namespace Quarterback
             Check(Vector2.Distance(defense.Players[0],runner) < 1.25f, "pursuit recovery");
         }
 
+        static void BreakVariation()
+        {
+            var game = new Game(42);
+            game.Start();
+            int faster = 0, tight = 0;
+            for (int i = 0; i < 100; i++)
+            {
+                game.Select(8, Coverage.Zero);
+                game.Snap();
+                game.Advance(game.Routes[2].BreakTime + .2);
+                if (game.Defense.Backs[2].Velocity.Length() > game.Velocities[2].Length()) faster++;
+                game.Advance(.2);
+                if (Vector2.Distance(game.Defense.Players[2], game.Receivers[2]) < 1.5f) tight++;
+            }
+            Check(tight > 10 && tight < 90, "cut can be covered or open");
+            Check(faster > 10 && faster < 90, "either player can win out of a break");
+        }
+
         static void Leverage()
         {
             foreach (Coverage shell in new[]{ Coverage.Zero,Coverage.One })
             {
-                var right = new Game(5);
-                var left = new Game(5);
+                var right = new Game(5, Movement.Receiver, Movement.Coverage);
+                var left = new Game(5, Movement.Receiver, Movement.Coverage);
                 right.Start();
                 left.Start();
                 right.Select(2,shell);
@@ -711,6 +729,7 @@ namespace Quarterback
             Lead();
             DoubleMoveLead();
             CatchAndPursuit();
+            BreakVariation();
             Leverage();
             Throws();
             Drives();

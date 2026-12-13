@@ -67,17 +67,15 @@ namespace Quarterback
         readonly VerticalScroll picker = PlayPicker.CreateScroll();
 
         const string PadSideKey = "RightPad";
-        bool settingsOpen;
-        Rect PadSideButton => new Rect(Mid-190,230,380,64);
         Rect HomeButton => new Rect(12,5,112,44);
-        enum MenuOption { QuickPlay, LiveIt, PlayGame, Settings }
+        enum MenuOption { QuickPlay, LiveIt, PlayGame }
 
         Rect ModeCard(MenuOption option)
         {
             const float gap = 12;
-            float w = Mathf.Min(312,(width-40-3*gap)/4);
+            float w = Mathf.Min(312,(width-40-2*gap)/3);
             float h = w*4/3;
-            float left = Mid-(4*w+3*gap)/2;
+            float left = Mid-(3*w+2*gap)/2;
             return new Rect(left+(int)option*(w+gap),(H-h)/2+34,w,h);
         }
 
@@ -340,12 +338,6 @@ namespace Quarterback
             {
                 if (shown != game.State) return;
                 if (shown == Phase.LiveIt) ReplayInput(id,p,timestamp,down,up,canceled);
-                else if (settingsOpen)
-                {
-                    if (down && HomeButton.Contains(p)) settingsOpen = false;
-                    else if (down && PadSideButton.Contains(p)) TogglePadSide();
-                }
-                else if (down && ModeCard(MenuOption.Settings).Contains(p)) settingsOpen = true;
                 else if (down && ModeCard(MenuOption.PlayGame).Contains(p)) game.ChooseTeams();
                 else if (down && ModeCard(MenuOption.LiveIt).Contains(p)) OpenLibrary();
                 else if (down && ModeCard(MenuOption.QuickPlay).Contains(p))

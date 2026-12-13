@@ -11,12 +11,12 @@ namespace Quarterback
         readonly Color[] colors = new Color[5];
         static readonly Color Ice = new Color32(103,207,255,255);
         GUIStyle font, display;
-        Texture2D modeArt, teamAndSettings;
+        Texture2D modeArt, teamArt;
 
         void LoadModeArt()
         {
             modeArt = LoadSheet("ModePortraits");
-            teamAndSettings = LoadSheet("TeamAndSettings");
+            teamArt = LoadSheet("TeamAndSettings");
 #if UNITY_EDITOR
             StartCoroutine(CheckMenuPortraits());
 #endif
@@ -99,15 +99,6 @@ namespace Quarterback
 
         void MainMenu()
         {
-            if (settingsOpen)
-            {
-                BackToMenu();
-                Heading(new Rect(0,130,width,70),"SETTINGS",48,Color.white,TextAnchor.MiddleCenter);
-                Box(PadSideButton,right ? "LOOK PAD     RIGHT" : "LOOK PAD     LEFT",
-                    23,Panel,Accent);
-                Label(new Rect(0,300,width,44),"Tap to switch sides for touch controls.",18,Muted);
-                return;
-            }
             Rect first = ModeCard(MenuOption.QuickPlay);
             float left = first.x, y = first.y-48;
             for (int i=0; i<3; i++)
@@ -119,10 +110,8 @@ namespace Quarterback
                 game.CanResume ? "RESUME DRIVE" : "80-YARD DRIVE",
                 game.CanResume ? Situation() : "Call the play and lead the drive.");
             DrawMode(MenuOption.LiveIt,modeArt,Ice,"LIVE IT","QB REPLAY","Relive real plays as the QB.");
-            DrawMode(MenuOption.PlayGame,teamAndSettings,new Color32(255,164,79,255),
+            DrawMode(MenuOption.PlayGame,teamArt,new Color32(255,164,79,255),
                 "PLAY GAME","TEAM PLAY","Lead your team to victory.");
-            DrawMode(MenuOption.Settings,teamAndSettings,new Color32(208,164,255,255),
-                "SETTINGS","PREFERENCES","Adjust game settings.");
         }
 
         void DrawMode(MenuOption option, Texture2D sheet, Color tint, string title, string tag, string detail)
@@ -130,7 +119,7 @@ namespace Quarterback
             Rect card = ModeCard(option);
             if (sheet != null)
             {
-                bool rightHalf = option == MenuOption.LiveIt || option == MenuOption.Settings;
+                bool rightHalf = option == MenuOption.LiveIt;
                 GUI.BeginGroup(card);
                 GUI.DrawTexture(new Rect(rightHalf ? -card.width : 0,0,2*card.width,card.height),sheet);
                 GUI.EndGroup();
@@ -215,7 +204,7 @@ namespace Quarterback
         void OnDestroy()
         {
             if (modeArt != null) Destroy(modeArt);
-            if (teamAndSettings != null) Destroy(teamAndSettings);
+            if (teamArt != null) Destroy(teamArt);
             foreach (var diagram in diagrams)
                 if (diagram.image != null) Destroy(diagram.image);
         }

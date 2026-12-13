@@ -13,15 +13,18 @@ namespace Quarterback
             "Levels Switch", "Corner Up", "Mills" };
         public static readonly float[] Starts = { -20, -10, 4, 11, 20 };
 
-        public static Route[] Build(int play, float spot, Movement settings)
+        public static Route[] Build(int play, float spot, Movement settings) =>
+            Build(play, spot, i => settings);
+
+        public static Route[] Build(int play, float spot, Func<int, Movement> settings)
         {
             Route Straight(int i, float depth = 0) =>
-                new Route(settings, depth == 0 ? Ending.Vertical : Ending.Hitch, spot, Starts[i],
+                new Route(settings(i), depth == 0 ? Ending.Vertical : Ending.Hitch, spot, Starts[i],
                     new V(Starts[i], depth));
             Route Break(int i, float depth, float x, float end, Ending ending = Ending.Cross) =>
-                new Route(settings, ending, spot, Starts[i], new V(Starts[i], depth), new V(x, end));
+                new Route(settings(i), ending, spot, Starts[i], new V(Starts[i], depth), new V(x, end));
             Route Across(int i, float depth, float x) => Break(i, depth, x, depth);
-            Route Flat(int i, int side) => new Route(settings, Ending.Flat, spot, Starts[i], new V(24 * side, -2));
+            Route Flat(int i, int side) => new Route(settings(i), Ending.Flat, spot, Starts[i], new V(24 * side, -2));
             Route Curl(int i) => Break(i, 10, Starts[i] * .88f, 8, Ending.Curl);
             Route Left() => Straight(0);
             Route Right() => Straight(4);
@@ -30,7 +33,7 @@ namespace Quarterback
             Route Corner(int i, int side) => Break(i,8,24*side,23);
             Route Post(int i, float x) => Break(i,10,x,28);
             Route DoubleMove(int i, V first, V second, V finish) =>
-                new Route(settings,Ending.Cross,spot,Starts[i],first,second,finish);
+                new Route(settings(i),Ending.Cross,spot,Starts[i],first,second,finish);
             switch (play)
             {
                 case 0: return new[] { Left(), Across(1,4,21), Across(2,5,-21), Break(3,10,24,26), Flat(4,1) };

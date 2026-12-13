@@ -58,6 +58,7 @@ namespace Quarterback
                 int index = Mathf.FloorToInt((p.y+replayScroll.Offset)/RowPitch);
                 if (index < 0 || index >= library.Count || !Row(index).Contains(p)) return;
                 clip = library[index];
+                field.SetUniforms(clip.Offense, clip.Defense, clip.offenseAway);
                 field.ReplayActive(true);
                 elapsed = 0;
                 speed = 1;
@@ -72,6 +73,7 @@ namespace Quarterback
                     playing = false;
                     clip = null;
                     field.ReplayActive(false);
+                    field.SetUniforms(null);
                     ResetView();
                     return;
                 }

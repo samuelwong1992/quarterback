@@ -54,7 +54,8 @@ def make_clip(result, rows, events, flights):
                 p[axis] += u * (other[p['player_id']][axis] - p[axis])
         a['timestamp'] = stamp
 
-    return convert(dict(game_id=GAME, play_id=snap, title=f'LA at TB  /  {quarter}  /  {title}',
+    return convert(dict(game_id=GAME, play_id=snap, offenseCode='LAR', defenseCode='TB',
+                        offenseAway=True, title=f'LA at TB  /  {quarter}  /  {title}',
                         context='Divisional Round / 23 Jan 2022 / Tracked',
                         direction='left', slot_ids=roster, receiver_id=roster[2],
                         release=release/1000, caught=caught/1000, end=duration/1000, frames=frames))

@@ -21,7 +21,7 @@ namespace Quarterback
                 cardSpot = Drive.Spot;
                 Array.Clear(cards, 0, cards.Length);
             }
-            return cards[play] ??= Playbook.Build(play, cardSpot, receiver);
+            return cards[play] ??= Playbook.Build(play, cardSpot, receiver ?? Movement.Receiver);
         }
 
         public Route[] Routes { get; private set; }
@@ -31,7 +31,8 @@ namespace Quarterback
         public float Height { get; private set; }
         public double Time { get; private set; }
         public Pass Kind { get; private set; }
-        readonly Random random;
+        readonly Random random, physics;
+        readonly Movement[] runners = new Movement[5];
         V landing;
         double simulated, arrival;
         public float SecondsFromArrival => (float)(Time - arrival);
@@ -41,11 +42,13 @@ namespace Quarterback
         readonly Movement receiver, coverage;
         public readonly V[] Velocities = new V[5], Facing = new V[5];
 
+        // Explicit profiles keep a side fixed for tuning and scripted checks.
         public Game(int seed, Movement receiver = null, Movement coverage = null)
         {
             random = new Random(seed);
-            this.receiver = receiver ?? Movement.Receiver;
-            this.coverage = coverage ?? Movement.Coverage;
+            physics = new Random(seed ^ 0x513C782D);
+            this.receiver = receiver;
+            this.coverage = coverage;
         }
 
         Series savedDrive;
@@ -124,8 +127,11 @@ namespace Quarterback
         public void Select(int play, Coverage? shell = null)
         {
             float spot = Drive.Spot;
-            Routes = Card(play);
-            Defense = new Defense(shell ?? (Coverage)random.Next(6), spot, coverage);
+            // Preview cards use baseline timing and never consume a roll.
+            for (int i = 0; i < runners.Length; i++) runners[i] = receiver ?? Movement.Receiver.Roll(physics);
+            Routes = Playbook.Build(play, spot, i => runners[i]);
+            Defense = new Defense(shell ?? (Coverage)random.Next(6), spot,
+                coverage ?? Movement.Coverage, coverage == null ? physics : null);
             for (int i = 0; i < 5; i++)
             {
                 Receivers[i] = Routes[i].Sample(0,out Velocities[i]);
@@ -249,7 +255,8 @@ namespace Quarterback
         void Run(float dt)
         {
             V previous = Velocities[Throw.Target];
-            V velocity = receiver.Steer(previous,V.UnitY,receiver.Carrier,dt);
+            Movement carrier = runners[Throw.Target];
+            V velocity = carrier.Steer(previous,V.UnitY,carrier.Carrier,dt);
             Ball = LimitRun(Ball, Ball + (previous+velocity)*(.5f*dt));
             Height = 1.1f;
             Receivers[Throw.Target] = Ball;
