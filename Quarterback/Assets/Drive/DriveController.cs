@@ -64,7 +64,7 @@ namespace Quarterback
         Vector2 stick;
         const float HorizontalGain = 1.06f;
         float yaw, pitch, lastSensorYaw;
-        readonly PlayPicker picker = new PlayPicker();
+        readonly VerticalScroll picker = PlayPicker.CreateScroll();
 
         Rect Action => new Rect(Mid-116, 370, 232, 66);
         Rect Mode => new Rect(8, 8, 132, 52);
@@ -100,6 +100,7 @@ namespace Quarterback
             FingerTouch.onFingerMove -= RecordTouch;
             FingerTouch.onFingerUp -= RecordTouch;
             picker.Cancel();
+            replayScroll.Cancel();
             touches.Clear();
             EnhancedTouchSupport.Disable();
             if (sensor != null && sensor.added) InputSystem.DisableDevice(sensor);
@@ -120,6 +121,7 @@ namespace Quarterback
             {
                 playing = false; scrubId = -1;
                 picker.Cancel();
+                replayScroll.Cancel();
                 touches.Clear();
                 if (game.State == Phase.Live) game.Throw.CancelHold();
             }
@@ -286,12 +288,13 @@ namespace Quarterback
                 Pointer(shown, mouse.lastUpdateTime, -2, mouse.position.ReadValue(),
                     mouse.leftButton.wasPressedThisFrame, mouse.leftButton.wasReleasedThisFrame);
 
-            if (browsing) { ReplayUpdate(); return; }
-            if (game.State == Phase.Playbook)
+            if (browsing ? clip == null : game.State == Phase.Playbook)
             {
-                picker.Tick(Time.unscaledDeltaTime);
-                if (mouse != null) picker.Scroll(-mouse.scroll.ReadValue().y*.65f);
+                var scroll = browsing ? replayScroll : picker;
+                scroll.Tick(Time.unscaledDeltaTime);
+                if (mouse != null) scroll.Scroll(-mouse.scroll.ReadValue().y*.65f);
             }
+            if (browsing) { ReplayUpdate(); return; }
             if (OnField)
             {
                 Look();
@@ -304,7 +307,7 @@ namespace Quarterback
         void Pointer(Phase shown, double timestamp, int id, Vector2 screen, bool down, bool up, bool canceled = false)
         {
             Vector2 p = GuiPoint(screen);
-            if (browsing) { ReplayInput(id,p,down,up); return; }
+            if (browsing) { ReplayInput(id,p,timestamp,down,up,canceled); return; }
             if (down && shown == Phase.Playbook && game.State == shown && LibraryButton.Contains(p)) { OpenLibrary(); return; }
             if (shown == Phase.Playbook && game.State == shown)
             {

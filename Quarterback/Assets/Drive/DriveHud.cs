@@ -176,10 +176,16 @@ namespace Quarterback
                 }
             }
             GUI.EndGroup();
-            float track = PlayPicker.Height-12;
-            float thumb = track*PlayPicker.Height/(PlayPicker.MaxScroll+PlayPicker.Height);
-            Fill(new Rect(width-11,PlayPicker.Top+4,5,track),Panel);
-            Fill(new Rect(width-11,PlayPicker.Top+4+(track-thumb)*picker.Offset/PlayPicker.MaxScroll,5,thumb),Accent);
+            ScrollIndicator(picker);
+        }
+
+        void ScrollIndicator(VerticalScroll scroll)
+        {
+            if (scroll.MaxScroll <= 0) return;
+            float track = scroll.Height-12;
+            float thumb = track*scroll.Height/(scroll.MaxScroll+scroll.Height);
+            Fill(new Rect(width-11,scroll.Top+4,5,track),Panel);
+            Fill(new Rect(width-11,scroll.Top+4+(track-thumb)*scroll.Offset/scroll.MaxScroll,5,thumb),Accent);
         }
 
         void Scoreboard()

@@ -474,7 +474,7 @@ namespace Quarterback
                     if (play == 10 || play == 7) Check(depth <= 10, "short read fills card");
                 }
             }
-            var picker = new PlayPicker();
+            var picker = PlayPicker.CreateScroll();
             Check(!picker.Pointer(0,20,300,0,true,false,false), "wait for release");
             Check(picker.Pointer(0,22,302,.1,false,true,false), "tap selects");
             picker.Pointer(1,20,400,.2,true,false,false);
@@ -490,6 +490,17 @@ namespace Quarterback
             Check(picker.Offset == PlayPicker.MaxScroll, "last row");
             picker.Scroll(-5000);
             Check(picker.Offset == 0, "first row");
+
+            var list = new VerticalScroll(72,468);
+            list.SetContentHeight(52*94);
+            list.Scroll(10000);
+            Check(list.Offset == 52*94-468, "last replay visible");
+            list.Cancel();
+            Check(list.Pointer(-2,100,500,1,true,true,false), "tap last replay");
+            Check(list.Offset == list.MaxScroll, "retain replay position");
+            Check(!list.Pointer(1,100,40,2,true,true,false), "ignore replay header");
+            list.SetContentHeight(2*94);
+            Check(list.Offset == 0 && list.MaxScroll == 0, "short replay list");
         }
 
         static string Matrix()

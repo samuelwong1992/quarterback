@@ -7,7 +7,7 @@ namespace Quarterback
     [Serializable]
     public sealed class ReplayClip
     {
-        public string gameId, playId, title, context;
+        public string gameId, playId, title, context, iconicDescription;
         public float release, caught;
         public int target;
         public string[] ids;
