@@ -71,9 +71,11 @@ namespace Quarterback
         }
 
         enum Part { Shirt, Trim, Helmet }
-        readonly List<(Mesh mesh, bool away, Color[] original, List<(int start,int count,Part part)> spans)> kits = new();
+        readonly List<(Mesh mesh, bool defender, Color[] original, List<(int start,int count,Part part)> spans)> kits = new();
 
-        public void SetUniforms(Match match)
+        public void SetUniforms(Match match) => SetUniforms(match?.Home, match?.Away, false);
+
+        public void SetUniforms(Team offense, Team defense, bool offenseAway)
         {
             Color Paint(string hex)
             {
@@ -82,10 +84,10 @@ namespace Quarterback
             }
             foreach (var kit in kits)
             {
-                if (match == null) { kit.mesh.colors = kit.original; continue; }
-                Team team = kit.away ? match.Away : match.Home;
+                if (offense == null || defense == null) { kit.mesh.colors = kit.original; continue; }
+                Team team = kit.defender ? defense : offense;
                 Color primary = Paint(team.Primary), trim = Paint(team.Trim);
-                Color shirt = kit.away ? Paint(White) : primary;
+                Color shirt = kit.defender != offenseAway ? Paint(White) : primary;
                 var colors = (Color[])kit.original.Clone();
                 foreach (var span in kit.spans)
                 {
@@ -96,8 +98,8 @@ namespace Quarterback
             }
             for (int i=0; i<5; i++)
             {
-                players[i].name = match == null ? "Offense" : match.Home.Offense[i];
-                players[i+6].name = match == null ? "Defense" : match.Away.Defense[i];
+                players[i].name = offense == null ? "Offense" : offense.Offense[i];
+                players[i+6].name = defense == null ? "Defense" : defense.Defense[i];
             }
         }
 

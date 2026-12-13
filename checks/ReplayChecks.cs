@@ -20,6 +20,11 @@ static class ReplayChecks
             var c = JsonSerializer.Deserialize<ReplayClip>(File.ReadAllText(file),
                 new JsonSerializerOptions { IncludeFields = true });
             Require(c.Valid(),file);
+            Require(c.Offense != null && c.Defense != null && c.Offense != c.Defense, "teams " + file);
+            string Code(Team team) => team.Code == "LAR" ? "LA" : team.Code;
+            string matchup = c.offenseAway ? $"{Code(c.Offense)} at {Code(c.Defense)}" :
+                $"{Code(c.Defense)} at {Code(c.Offense)}";
+            Require(c.context.Contains(matchup) || c.title.Contains(matchup), "matchup " + file);
             for (int p=0; p<22; p++)
             {
                 Vector2 Row(int i) => new Vector2(c.xy[44*i+2*p],c.xy[44*i+2*p+1]);

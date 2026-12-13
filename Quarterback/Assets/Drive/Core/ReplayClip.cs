@@ -8,6 +8,10 @@ namespace Quarterback
     public sealed class ReplayClip
     {
         public string gameId, playId, title, context, iconicDescription;
+        public string offenseCode, defenseCode;
+        public bool offenseAway;
+        public Team Offense => Array.Find(Team.All, team => team.Code == offenseCode);
+        public Team Defense => Array.Find(Team.All, team => team.Code == defenseCode);
         public float release, caught;
         public int target;
         public string[] ids;

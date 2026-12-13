@@ -31,6 +31,8 @@ def convert(data):
     if not times or not 0<data['release']<data['caught']<=times[-1] or times[-1]!=data['end']:
         raise ValueError('Missing snap-to-end coverage or invalid throw timing')
     return dict(gameId=str(data['game_id']),playId=str(data['play_id']),
+                offenseCode=data.get('offenseCode'),defenseCode=data.get('defenseCode'),
+                offenseAway=data.get('offenseAway',False),
                 title=data['title'],context=data['context'],ids=list(map(str,ids)),
                 target=target,release=data['release'],caught=data['caught'],times=times,xy=xy)
 
