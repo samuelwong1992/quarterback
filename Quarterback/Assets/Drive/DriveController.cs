@@ -66,6 +66,10 @@ namespace Quarterback
         float yaw, pitch, lastSensorYaw;
         readonly PlayPicker picker = new PlayPicker();
 
+        const string RealismKey = "RealismMode";
+        bool settingsOpen;
+        Rect SettingsButton => new Rect(Mid-85,450,170,56);
+        Rect RealismButton => new Rect(Mid-190,230,380,64);
         Rect Action => new Rect(Mid-116, 370, 232, 66);
         Rect Mode => new Rect(8, 8, 132, 52);
         Rect Hand => new Rect(148, 8, 109, 52);
@@ -137,6 +141,7 @@ namespace Quarterback
             view.nearClipPlane = .08f;
             view.farClipPlane = 180;
             field = new Field();
+            field.SetRealism(PlayerPrefs.GetInt(RealismKey) == 1);
             transform.SetPositionAndRotation(new Vector3(0,8,4),Quaternion.Euler(12,0,0));
             sensor = AttitudeSensor.current;
             if (sensor != null)
@@ -334,7 +339,18 @@ namespace Quarterback
         {
             if (!OnField)
             {
-                if (Action.Contains(p))
+                if (settingsOpen)
+                {
+                    if (Action.Contains(p)) settingsOpen = false;
+                    else if (RealismButton.Contains(p))
+                    {
+                        field.SetRealism(!field.Realism);
+                        PlayerPrefs.SetInt(RealismKey,field.Realism ? 1 : 0);
+                        PlayerPrefs.Save();
+                    }
+                }
+                else if (game.State != Phase.Resolution && SettingsButton.Contains(p)) settingsOpen = true;
+                else if (Action.Contains(p))
                 {
                     if (game.State == Phase.Resolution) game.Continue();
                     else { picker.Scroll(-picker.Offset); game.Start(); }

@@ -148,6 +148,16 @@ namespace Quarterback
             }
             Fill(new Rect(0,0,width,H),new Color(.02f,.06f,.12f,.62f));
             Fill(new Rect(Mid-230,142,460,4),Accent);
+            if (settingsOpen)
+            {
+                Label(new Rect(0,150,width,70),"SETTINGS",40,Color.white);
+                Box(RealismButton,field.Realism ? "REALISM MODE     ON" : "REALISM MODE     OFF",
+                    23,field.Realism ? Accent : Panel,field.Realism ? Navy : Color.white);
+                Label(new Rect(0,300,width,44),"Detailed players with animated strides and catches",18,Muted);
+                Box(Action,"BACK",24,Accent,Navy);
+                return;
+            }
+            if (menu || result) Box(SettingsButton,"SETTINGS",19,Panel,Color.white);
             Label(new Rect(0,153,width,94),title,58,Color.white);
             Label(new Rect(0,245,width,54),detail,24,Accent);
             Box(Action,action,24,Accent,Navy);

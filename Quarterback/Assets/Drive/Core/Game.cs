@@ -34,6 +34,7 @@ namespace Quarterback
         readonly Random random;
         V landing;
         double simulated, arrival;
+        public float SecondsFromArrival => (float)(Time - arrival);
         float arc;
         readonly float[] closest = new float[6], reachHeight = new float[6];
 
