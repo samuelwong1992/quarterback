@@ -2,15 +2,21 @@ using System;
 
 namespace Quarterback
 {
-    public enum Phase { Menu, Playbook, Ready, Live, Flight, Run, Resolution, Result, LiveIt }
+    public enum Phase { Menu, Playbook, Ready, Live, Flight, Run, Resolution, Result, LiveIt, Teams }
     public enum Outcome { Sack, Drop, Batted, Interception, Tackle, Sideline, Safety, Touchdown }
     public enum Pass { Lob, Touch, Bullet }
 
     public sealed class Series
     {
+        public Series(float start = 20)
+        {
+            Spot = start;
+            Marker = Math.Min(100,start+10);
+        }
+
         public int Down { get; private set; } = 1;
-        public float Spot { get; private set; } = 20;
-        public float Marker { get; private set; } = 30;
+        public float Spot { get; private set; }
+        public float Marker { get; private set; }
         public bool Over { get; private set; }
         public Outcome Last { get; private set; }
         public float Gain { get; private set; }
