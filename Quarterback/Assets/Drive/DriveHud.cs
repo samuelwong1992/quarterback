@@ -35,7 +35,6 @@ namespace Quarterback
         {
             var matrix = GUI.matrix;
             Vector2 d = b-a;
-            // Rotate in card space before applying the safe-area offset and scale.
             var rotation = Quaternion.Euler(0,0,Mathf.Atan2(d.y,d.x)*Mathf.Rad2Deg);
             GUI.matrix = matrix * Matrix4x4.TRS(a,rotation,Vector3.one);
             Fill(new Rect(0,-thickness/2,d.magnitude,thickness),color);
@@ -56,6 +55,82 @@ namespace Quarterback
         static readonly string[] Reads = { "SHORT", "MEDIUM", "DEEP" };
         static readonly Color[] ReadColors = { Accent, new Color32(87,225,255,255), new Color32(255,184,85,255) };
 
+        // Rotating GUI.matrix inside BeginGroup also transforms the scroll offset.
+        // Keep strokes in field-local coordinates and clip the finished image once.
+        readonly (Route[] routes, float width, Texture2D image)[] diagrams =
+            new (Route[], float, Texture2D)[PlayPicker.Count];
+
+        void OnDestroy()
+        {
+            foreach (var diagram in diagrams)
+                if (diagram.image != null) Destroy(diagram.image);
+        }
+
+        Texture2D Diagram(int play, Route[] routes, Rect field, float spot, float depth, float line)
+        {
+            ref var cached = ref diagrams[play];
+            if (cached.routes == routes && cached.width == field.width) return cached.image;
+            if (cached.image != null) Destroy(cached.image);
+
+            const int resolution = 2;
+            int w = Mathf.RoundToInt(field.width*resolution);
+            int h = Mathf.RoundToInt(field.height*resolution);
+            var pixels = new Color32[w*h];
+            Vector2 Map(System.Numerics.Vector2 v) => new Vector2(
+                w*.5f+v.X*(w-18*resolution)/(2*Game.Side),
+                (line-field.y-Mathf.Min(depth,v.Y-spot)*116/depth)*resolution);
+
+            // Round caps join the short segments along curved cuts.
+            void Stroke(Vector2 a, Vector2 b, Color32 ink, float thickness)
+            {
+                Vector2 delta = b-a;
+                float lengthSquared = delta.sqrMagnitude;
+                if (lengthSquared == 0) return;
+                float radius = thickness*resolution*.5f;
+                int left = Mathf.Max(0,Mathf.FloorToInt(Mathf.Min(a.x,b.x)-radius));
+                int right = Mathf.Min(w,Mathf.CeilToInt(Mathf.Max(a.x,b.x)+radius));
+                int top = Mathf.Max(0,Mathf.FloorToInt(Mathf.Min(a.y,b.y)-radius));
+                int bottom = Mathf.Min(h,Mathf.CeilToInt(Mathf.Max(a.y,b.y)+radius));
+                for (int y = top; y < bottom; y++)
+                    for (int x = left; x < right; x++)
+                    {
+                        var offset = new Vector2(x+.5f,y+.5f)-a;
+                        float t = Mathf.Clamp01(Vector2.Dot(offset,delta)/lengthSquared);
+                        if ((offset-delta*t).sqrMagnitude <= radius*radius)
+                            pixels[(h-1-y)*w+x] = ink;
+                    }
+            }
+
+            for (int j = 0; j < routes.Length; j++)
+            {
+                var points = routes[j].Points;
+                Vector2 a = Map(points[0]);
+                for (int k = 1; k < points.Count; k++)
+                {
+                    Vector2 b = Map(points[k]);
+                    Stroke(a,b,colors[j],3);
+                    if (k == points.Count-1)
+                    {
+                        Vector2 d = (b-a).normalized*resolution;
+                        Vector2 wing = new Vector2(-d.y,d.x)*4;
+                        Stroke(b,b-d*7+wing,colors[j],2.5f);
+                        Stroke(b,b-d*7-wing,colors[j],2.5f);
+                        if (points[k].Y-spot > depth)
+                        {
+                            Stroke(b-d*6,b-d*13+wing,colors[j],2);
+                            Stroke(b-d*6,b-d*13-wing,colors[j],2);
+                        }
+                    }
+                    a = b;
+                }
+            }
+            var image = new Texture2D(w,h,TextureFormat.RGBA32,false) { wrapMode = TextureWrapMode.Clamp };
+            image.SetPixels32(pixels);
+            image.Apply(false,true);
+            cached = (routes,field.width,image);
+            return image;
+        }
+
         void PlayCards()
         {
             Fill(new Rect(0,0,width,H),Navy);
@@ -75,7 +150,8 @@ namespace Quarterback
                 if (r.yMax <= 0 || r.y >= PlayPicker.Height) continue;
                 int play = PlayPicker.PlayAt(slot);
                 Fill(r,Panel);
-                Fill(new Rect(r.x+5,r.y+37,r.width-10,r.height-42),new Color32(11,43,55,255));
+                Rect field = new Rect(r.x+5,r.y+37,r.width-10,r.height-42);
+                Fill(field,new Color32(11,43,55,255));
                 Label(new Rect(r.x,r.y,r.width,36),Playbook.Names[play],20,Color.white);
                 var routes = game.Card(play);
                 float spot = game.Drive.Spot;
@@ -83,8 +159,6 @@ namespace Quarterback
                 float dx = (r.width-28)/(2*Game.Side);
                 float dy = 116/depth;
                 float line = r.yMax-48;
-                Vector2 Map(System.Numerics.Vector2 v) =>
-                    new Vector2(r.center.x+v.X*dx,line-Mathf.Min(depth,v.Y-spot)*dy);
                 for (int yards = 0; yards <= depth; yards += 5)
                 {
                     float y = line-yards*dy;
@@ -92,25 +166,10 @@ namespace Quarterback
                     if (yards > 0 && (depth < 18 || yards%10 == 0))
                         Label(new Rect(r.x+5,y-8,20,16),yards.ToString(),11,Muted);
                 }
+                GUI.DrawTexture(field,Diagram(play,routes,field,spot,depth,line));
                 for (int j = 0; j < routes.Length; j++)
                 {
-                    var points = routes[j].Points;
-                    for (int k = 1; k < points.Count; k++)
-                    {
-                        Vector2 a = Map(points[k-1]), b = Map(points[k]);
-                        Segment(a,b,colors[j],3);
-                        if (k != points.Count-1) continue;
-                        Vector2 d = (b-a).normalized;
-                        Vector2 wing = new Vector2(-d.y,d.x)*4;
-                        Segment(b,b-d*7+wing,colors[j],2.5f);
-                        Segment(b,b-d*7-wing,colors[j],2.5f);
-                        if (points[k].Y-spot > depth)
-                        {
-                            Segment(b-d*6,b-d*13+wing,colors[j],2);
-                            Segment(b-d*6,b-d*13-wing,colors[j],2);
-                        }
-                    }
-                    Vector2 start = Map(points[0]);
+                    Vector2 start = new Vector2(r.center.x+routes[j].Points[0].X*dx,line);
                     Fill(new Rect(start.x-4,start.y-4,8,8),colors[j]);
                     Label(new Rect(start.x-11,start.y+14,22,25),Numbers[j],16,colors[j]);
                 }
