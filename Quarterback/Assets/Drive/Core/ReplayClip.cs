@@ -12,13 +12,12 @@ namespace Quarterback
         public int target;
         public string[] ids;
         public float[] times, xy;
-        public bool Practice => gameId == "practice";
         public float Duration => times[times.Length-1];
 
         public bool Valid()
         {
             if (string.IsNullOrEmpty(title) || string.IsNullOrEmpty(context) ||
-                string.IsNullOrEmpty(gameId) || string.IsNullOrEmpty(playId) ||
+                string.IsNullOrEmpty(gameId) || gameId == "practice" || string.IsNullOrEmpty(playId) ||
                 times == null || times.Length < 2 || times[0] != 0 ||
                 ids == null || ids.Length != 22 || Array.Exists(ids,string.IsNullOrEmpty) ||
                 new System.Collections.Generic.HashSet<string>(ids).Count != 22 ||

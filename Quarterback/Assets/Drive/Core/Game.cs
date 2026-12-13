@@ -97,21 +97,6 @@ namespace Quarterback
         public V Trench(bool defender) =>
             QB + new V(.16f * (float)Math.Sin(Time * 9), defender ? 6.68f : 6);
 
-        public bool Screened(int receiver)
-        {
-            // The torso sightline stays within the players' full standing height.
-            V ray = Receivers[receiver] - QB;
-            bool Blocks(V player)
-            {
-                V offset = player - QB;
-                float t = V.Dot(offset, ray) / ray.LengthSquared();
-                return t > 0 && t < 1 && (offset - t * ray).LengthSquared() < .34f * .34f;
-            }
-            foreach (V defender in Defense.Players)
-                if (Blocks(defender)) return true;
-            return Blocks(Trench(false)) || Blocks(Trench(true));
-        }
-
         double snappedAt;
 
         public void Snap(double timestamp = 0)
@@ -131,7 +116,7 @@ namespace Quarterback
 
         void Finish(Outcome outcome, float spot = 0)
         {
-            Drive.Resolve(outcome, spot);
+            Drive.Resolve(outcome, spot, landing.Y);
             State = Phase.Resolution;
         }
 

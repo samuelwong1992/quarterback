@@ -84,6 +84,22 @@ namespace Quarterback
 
         static void Drives()
         {
+            var stats = new Series();
+            stats.Resolve(Outcome.Sack);
+            stats.Resolve(Outcome.Drop);
+            stats.Resolve(Outcome.Tackle,32,18);
+            stats.Resolve(Outcome.Sideline,40,38);
+            Check(stats.Plays == 4 && stats.Attempts == 3 && stats.Completions == 2 &&
+                stats.Sacks == 1 && stats.Longest == 12, "pass and play counts");
+            Check(stats.TotalYards == 20 && stats.YardsPerPlay == 5 && stats.AirYards == 4 &&
+                stats.AverageAir == 2 && stats.Yac == 16 && stats.AverageYac == 8, "drive yardage split");
+            stats.Resolve(Outcome.Tackle,105,103);
+            Check(stats.TotalYards == 80 && stats.AirYards == 64 && stats.Yac == 16, "end zone cap");
+            stats = new Series();
+            stats.Resolve(Outcome.Interception);
+            Check(stats.Attempts == 1 && stats.Completions == 0 && stats.AverageYac == 0 &&
+                stats.AverageAir == 0, "interception counts as attempt");
+
             var game = new Game(11);
             Check(game.State == Phase.Menu, "menu");
             game.LiveIt();
@@ -102,6 +118,9 @@ namespace Quarterback
                 game.Continue();
             }
             Check(game.State == Phase.Result && game.Drive.Last == Outcome.Touchdown, "winning drive");
+            Check(game.Drive.Plays == 2 && game.Drive.Completions == 2 &&
+                Math.Abs(game.Drive.TotalYards-80) < .001f && game.Drive.AirYards > 0,
+                "winning drive stats");
             game.Home();
             Check(!game.CanResume, "completed drive cannot resume");
             game.PlayNow();
@@ -124,6 +143,8 @@ namespace Quarterback
                 }
             }
             Check(game.State == Phase.Result, "losing drive");
+            Check(game.Drive.Plays == 4 && game.Drive.Sacks == 4 && game.Drive.Attempts == 0 &&
+                game.Drive.TotalYards == 0, "restart resets stats and menu preserves them");
             foreach (bool backedUp in new[]{false,true})
             {
                 game = new Game(8);
@@ -149,16 +170,10 @@ namespace Quarterback
             var original = g.Card(1);
             g.Select(1, Coverage.One);
             Check(ReferenceEquals(original,g.Routes), "card matches movement");
-            Check(!g.Screened(0), "defenders beyond target");
-            for (int i = 0; i < g.Defense.Players.Length; i++)
-            {
-                Vector2 position = g.Defense.Players[i];
-                g.Defense.Players[i] = Vector2.Lerp(g.QB,g.Receivers[0],.5f);
-                Check(g.Screened(0), "occlusion by defender " + i);
-                g.Defense.Players[i] = position;
-            }
-            g.Receivers[0] = g.QB + new Vector2(0,20);
-            Check(g.Screened(0), "center screens crossing route");
+            // A defender in the throwing lane can contest the ball, but cannot veto the press.
+            g.Defense.Players[0] = Vector2.Lerp(g.QB,g.Receivers[0],.5f);
+            g.Throw.Press(0,1,0,true);
+            Check(g.Throw.Target == 0, "in-view target through traffic");
 
             g.Drive.Resolve(Outcome.Tackle,99);
             var compressed = g.Card(1);
