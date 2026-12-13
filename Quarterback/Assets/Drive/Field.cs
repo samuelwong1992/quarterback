@@ -9,10 +9,10 @@ namespace Quarterback
     {
         public static readonly string[] Ink = { "FFDC54", "57FFFF", "FF90DC", "B1FF66", "FFAB53" };
         const string White = "F0FFFF", Blue = "1675FF", Red = "F74736", Navy = "102944";
-        readonly Transform[] players = new Transform[13];
-        readonly Transform[] legs = new Transform[26], knees = new Transform[26], arms = new Transform[26];
-        readonly Transform[] torsos = new Transform[13];
-        readonly float[] stride = new float[13];
+        readonly Transform[] players = new Transform[21];
+        readonly Transform[] legs = new Transform[42], knees = new Transform[42], arms = new Transform[42];
+        readonly Transform[] torsos = new Transform[21];
+        readonly float[] stride = new float[21];
         readonly Material uniforms;
         readonly Dictionary<string, Material> paints = new Dictionary<string, Material>();
         readonly Shader shader = Resources.Load<Shader>("Gridiron");
@@ -138,7 +138,7 @@ namespace Quarterback
 
             for (int i = first; i < first+count; i++)
             {
-                Transform root = players[i] = Pivot(null,first == 0 ? "Offense" : "Defense",Vector3.zero);
+                Transform root = players[i] = Pivot(null,shirt == Blue ? "Offense" : "Defense",Vector3.zero);
                 Shape(root,"114735",new Vector3(0,.018f,0),new Vector3(1.15f,.023f,.72f),PrimitiveType.Sphere);
                 torsos[i] = Object.Instantiate(body,root,false);
                 for (int k = 0; k < 2; k++)
@@ -330,7 +330,7 @@ namespace Quarterback
         public void Show(Game game)
         {
             art.gameObject.SetActive(game.State == Phase.Ready);
-            for (int i = 0; i < players.Length; i++)
+            for (int i = 0; i < 13; i++)
             {
                 bool trench = i == 5 || i == 12;
                 Vector3 pos = trench ? World(game.Trench(i == 12))
@@ -346,20 +346,7 @@ namespace Quarterback
                     stride[i] += distance * Mathf.Lerp(5.6f,2.35f,pace) *
                         (Vector3.Dot(t.forward,World(velocity)) < 0 ? -1 : 1);
                 float cycle = stride[i]+i;
-                float bob = .048f*pace*Mathf.Abs(Mathf.Sin(cycle));
-                torsos[i].localPosition = new Vector3(0,bob,trench ? -.26f : -.11f*pace);
-                torsos[i].localRotation = Quaternion.Euler(trench ? 15 : 9*pace,6*pace*Mathf.Sin(cycle),0);
-                for (int k = 0; k < 2; k++)
-                {
-                    int n = i*2+k;
-                    float swing = Mathf.Sin(cycle)*(1-2*k)*pace;
-                    float lift = Mathf.Max(0,Mathf.Cos(cycle)*(1-2*k))*pace;
-                    legs[n].localRotation = Quaternion.Euler(36*swing-8*pace,0,0);
-                    knees[n].localRotation = Quaternion.Euler(8*pace+43*lift,0,0);
-                    bool carrying = i == game.Throw.Target && game.State == Phase.Run && k == 0;
-                    arms[n].localRotation = carrying ? Quaternion.Euler(-14,20,0) :
-                        Quaternion.Euler(trench ? -65 : -34*swing-9*pace,0,0);
-                }
+                Pose(i,pace,cycle,trench,i == game.Throw.Target && game.State == Phase.Run);
             }
             bool flying = game.State == Phase.Flight;
             ball.gameObject.SetActive(flying || game.State == Phase.Run);
@@ -378,6 +365,70 @@ namespace Quarterback
             }
             halo.gameObject.SetActive(target >= 0);
             if (target >= 0) halo.position = World(game.Receivers[target],.045f);
+        }
+
+        void Pose(int i, float pace, float cycle, bool trench, bool hasBall)
+        {
+            float bob = .048f*pace*Mathf.Abs(Mathf.Sin(cycle));
+            torsos[i].localPosition = new Vector3(0,bob,trench ? -.26f : -.11f*pace);
+            torsos[i].localRotation = Quaternion.Euler(trench ? 15 : 9*pace,6*pace*Mathf.Sin(cycle),0);
+            for (int k = 0; k < 2; k++)
+            {
+                int n = i*2+k;
+                float swing = Mathf.Sin(cycle)*(1-2*k)*pace;
+                float lift = Mathf.Max(0,Mathf.Cos(cycle)*(1-2*k))*pace;
+                legs[n].localRotation = Quaternion.Euler(36*swing-8*pace,0,0);
+                knees[n].localRotation = Quaternion.Euler(8*pace+43*lift,0,0);
+                bool carrying = hasBall && k == 0;
+                arms[n].localRotation = carrying ? Quaternion.Euler(-14,20,0) :
+                    Quaternion.Euler(trench ? -65 : -34*swing-9*pace,0,0);
+            }
+        }
+
+        public void ReplayActive(bool active)
+        {
+            if (active && players[13] == null)
+            {
+                BuildTeam(13,4,Blue,White);
+                BuildTeam(17,4,Red,Navy);
+            }
+            for (int i=13; i<21; i++) players[i].gameObject.SetActive(active);
+            art.gameObject.SetActive(false);
+            halo.gameObject.SetActive(false);
+            ball.gameObject.SetActive(false);
+        }
+
+        public void Replay(ReplayClip clip, float time)
+        {
+            // The camera represents slot 0. Reuse the drive's six blue and seven red actors.
+            int Slot(int p) => p <= 6 ? p-1 : p <= 10 ? p+6 : p <= 17 ? p-5 : p-1;
+            for (int p=1; p<22; p++)
+            {
+                int i = Slot(p);
+                V v = (clip.At(p,time+.07f)-clip.At(p,time-.07f))/.14f;
+                bool line = p >= 6 && p <= 14;
+                players[i].position = World(clip.At(p,time));
+                Vector3 forward = p <= 10 ? Vector3.forward : Vector3.back;
+                players[i].rotation = Quaternion.LookRotation(line || v.LengthSquared()<.25f ? forward : World(v));
+                Pose(i,Mathf.Clamp01(v.Length()/7.6f),time*16+i,line,p==clip.target && time>=clip.caught);
+            }
+            ball.gameObject.SetActive(time>=clip.release);
+            if (time < clip.release) return;
+            if (time >= clip.caught)
+            {
+                var receiver = torsos[Slot(clip.target)];
+                ball.position = receiver.TransformPoint(new Vector3(-.34f,1.18f,.31f));
+                ball.rotation = receiver.rotation*Quaternion.Euler(-28,0,0);
+                return;
+            }
+            float duration = clip.caught-clip.release;
+            float u = (time-clip.release)/duration;
+            Vector3 start = World(clip.At(0,clip.release),2.1f)+new Vector3(.32f,0,.45f);
+            Vector3 end = World(clip.At(clip.target,clip.caught),1.4f);
+            float rise = 5.36f*duration*duration;
+            ball.position = Vector3.Lerp(start,end,u)+Vector3.up*(rise*u*(1-u));
+            ball.rotation = Quaternion.LookRotation(end-start+Vector3.up*(rise*(1-2*u))) *
+                            Quaternion.Euler(0,0,time*920);
         }
     }
 }

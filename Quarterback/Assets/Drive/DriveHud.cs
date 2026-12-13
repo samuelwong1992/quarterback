@@ -135,6 +135,7 @@ namespace Quarterback
         {
             Fill(new Rect(0,0,width,H),Navy);
             Label(new Rect(12,4,226,44),"CALL A PLAY",26,Color.white);
+            Box(LibraryButton,"QB REPLAY",16,Accent,Navy);
             Label(new Rect(width-340,4,330,44),Situation(),21,Accent);
             for (int i = 0; i < PlayPicker.Columns; i++)
             {
@@ -285,7 +286,8 @@ namespace Quarterback
             }
             var previous = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(new Vector3(safe.xMin,Screen.height-safe.yMax,0),Quaternion.identity,new Vector3(scale,scale,1));
-            if (OnField) Hud();
+            if (browsing) ReplayHud();
+            else if (OnField) Hud();
             else if (game.State == Phase.Playbook) PlayCards();
             else Scoreboard();
             GUI.matrix = previous;

@@ -1,0 +1,41 @@
+using System;
+using System.IO;
+using System.Numerics;
+using System.Text.Json;
+using Quarterback;
+
+static class ReplayChecks
+{
+    static void Require(bool condition, string label)
+    {
+        if (!condition) throw new Exception(label);
+    }
+
+    public static void Run()
+    {
+        var files = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory,"Replays"),"*.json");
+        Require(files.Length > 0,"Empty replay library");
+        foreach (string file in files)
+        {
+            var c = JsonSerializer.Deserialize<ReplayClip>(File.ReadAllText(file),
+                new JsonSerializerOptions { IncludeFields = true });
+            Require(c.Valid(),file);
+            for (int p=0; p<22; p++)
+            {
+                Vector2 Row(int i) => new Vector2(c.xy[44*i+2*p],c.xy[44*i+2*p+1]);
+                Require(c.At(p,-1)==Row(0) && c.At(p,c.Duration+1)==Row(c.times.Length-1),"clamp");
+                for (int i=c.times.Length-1; i>0; i--)
+                {
+                    Require(c.At(p,c.times[i])==Row(i),"seek");
+                    var mid = c.At(p,(c.times[i]+c.times[i-1])/2);
+                    Require(Vector2.Distance(mid,(Row(i)+Row(i-1))/2)<.0001f,"interpolate");
+                }
+            }
+            c.times[1] = 0;
+            Require(!c.Valid(),"duplicate timestamps");
+            c.times[1] = .4f;
+            Require(!c.Valid(),"missing frame");
+        }
+        Console.WriteLine($"Validated {files.Length} replay clips and reverse seeking across 22 slots.");
+    }
+}

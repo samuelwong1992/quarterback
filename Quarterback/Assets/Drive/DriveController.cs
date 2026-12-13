@@ -118,6 +118,7 @@ namespace Quarterback
             if (!paused) sensorStarted = Time.realtimeSinceStartupAsDouble;
             if (paused)
             {
+                playing = false; scrubId = -1;
                 picker.Cancel();
                 touches.Clear();
                 if (game.State == Phase.Live) game.Throw.CancelHold();
@@ -158,7 +159,7 @@ namespace Quarterback
 
         void ResetInput()
         {
-            stickId = -1;
+            stickId = scrubId = -1;
             stick = Vector2.zero;
             baseline = transform.rotation;
             calibrate = true;
@@ -285,6 +286,7 @@ namespace Quarterback
                 Pointer(shown, mouse.lastUpdateTime, -2, mouse.position.ReadValue(),
                     mouse.leftButton.wasPressedThisFrame, mouse.leftButton.wasReleasedThisFrame);
 
+            if (browsing) { ReplayUpdate(); return; }
             if (game.State == Phase.Playbook)
             {
                 picker.Tick(Time.unscaledDeltaTime);
@@ -302,6 +304,8 @@ namespace Quarterback
         void Pointer(Phase shown, double timestamp, int id, Vector2 screen, bool down, bool up, bool canceled = false)
         {
             Vector2 p = GuiPoint(screen);
+            if (browsing) { ReplayInput(id,p,down,up); return; }
+            if (down && shown == Phase.Playbook && game.State == shown && LibraryButton.Contains(p)) { OpenLibrary(); return; }
             if (shown == Phase.Playbook && game.State == shown)
             {
                 if (!picker.Pointer(id,p.x,p.y,timestamp,down,up,canceled)) return;

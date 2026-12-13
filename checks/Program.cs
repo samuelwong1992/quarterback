@@ -5,6 +5,7 @@ using Quarterback;
 
 if (args.Length == 0 || args[0] != "--measure")
 {
+    ReplayChecks.Run();
     DriveChecks.Run();
     return;
 }
