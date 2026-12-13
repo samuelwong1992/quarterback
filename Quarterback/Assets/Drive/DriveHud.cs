@@ -52,43 +52,74 @@ namespace Quarterback
             return down+" & "+toGo+"    /    "+spot;
         }
 
+        static readonly string[] Numbers = { "1", "2", "3", "4", "5" };
+        static readonly string[] Reads = { "SHORT", "MEDIUM", "DEEP" };
+        static readonly Color[] ReadColors = { Accent, new Color32(87,225,255,255), new Color32(255,184,85,255) };
+
         void PlayCards()
         {
             Fill(new Rect(0,0,width,H),Navy);
-            for (int page = 0; page < Playbook.Pages.Length; page++)
-                Box(PageTab(page),Playbook.Pages[page],21,page == playPage ? Accent : Panel,
-                    page == playPage ? Navy : Color.white);
-            Label(new Rect(width-340,10,330,60),Situation(),23,Color.white);
-            for (int i = 0; i < Playbook.PageSize; i++)
+            Label(new Rect(12,4,226,44),"CALL A PLAY",26,Color.white);
+            Label(new Rect(width-340,4,330,44),Situation(),21,Accent);
+            for (int i = 0; i < PlayPicker.Columns; i++)
             {
-                int play = PlayIndex(i);
-                Rect r = Card(i);
+                Rect column = Card(i);
+                Label(new Rect(column.x,46,column.width,29),Reads[i],16,ReadColors[i]);
+                Fill(new Rect(column.x,76,column.width,3),ReadColors[i]);
+            }
+
+            GUI.BeginGroup(new Rect(0,PlayPicker.Top,width,PlayPicker.Height));
+            for (int slot = 0; slot < PlayPicker.Count; slot++)
+            {
+                Rect r = Card(slot);
+                if (r.yMax <= 0 || r.y >= PlayPicker.Height) continue;
+                int play = PlayPicker.PlayAt(slot);
                 Fill(r,Panel);
-                Label(new Rect(r.x,r.y,r.width,43),Playbook.Names[play],r.width < 155 ? 15 : 20,Color.white);
+                Fill(new Rect(r.x+5,r.y+37,r.width-10,r.height-42),new Color32(11,43,55,255));
+                Label(new Rect(r.x,r.y,r.width,36),Playbook.Names[play],20,Color.white);
                 var routes = game.Card(play);
-                float dx = (r.width-14)/(2*Game.Side);
-                float dy = 136 / Mathf.Max(108-game.Drive.Spot, 20);
-                Vector2 Map(System.Numerics.Vector2 v) => new Vector2(r.center.x+v.X*dx,r.yMax-31-(v.Y-game.Drive.Spot)*dy);
-                for (int k = 0; k*10*dy <= 137; k++)
-                    Fill(new Rect(r.x+5,r.yMax-31-k*10*dy,r.width-10,1),new Color(1,1,1,.15f));
-                for (int j = 0; j < 5; j++)
+                float spot = game.Drive.Spot;
+                float depth = PlayPicker.Depth(routes,spot);
+                float dx = (r.width-28)/(2*Game.Side);
+                float dy = 116/depth;
+                float line = r.yMax-48;
+                Vector2 Map(System.Numerics.Vector2 v) =>
+                    new Vector2(r.center.x+v.X*dx,line-Mathf.Min(depth,v.Y-spot)*dy);
+                for (int yards = 0; yards <= depth; yards += 5)
+                {
+                    float y = line-yards*dy;
+                    Fill(new Rect(r.x+6,y,r.width-12,1),new Color(1,1,1,yards == 0 ? .45f : .15f));
+                    if (yards > 0 && (depth < 18 || yards%10 == 0))
+                        Label(new Rect(r.x+5,y-8,20,16),yards.ToString(),11,Muted);
+                }
+                for (int j = 0; j < routes.Length; j++)
                 {
                     var points = routes[j].Points;
                     for (int k = 1; k < points.Count; k++)
                     {
                         Vector2 a = Map(points[k-1]), b = Map(points[k]);
-                        Segment(a,b,colors[j],2.4f);
+                        Segment(a,b,colors[j],3);
                         if (k != points.Count-1) continue;
                         Vector2 d = (b-a).normalized;
                         Vector2 wing = new Vector2(-d.y,d.x)*4;
-                        Segment(b,b-d*7+wing,colors[j],2);
-                        Segment(b,b-d*7-wing,colors[j],2);
+                        Segment(b,b-d*7+wing,colors[j],2.5f);
+                        Segment(b,b-d*7-wing,colors[j],2.5f);
+                        if (points[k].Y-spot > depth)
+                        {
+                            Segment(b-d*6,b-d*13+wing,colors[j],2);
+                            Segment(b-d*6,b-d*13-wing,colors[j],2);
+                        }
                     }
                     Vector2 start = Map(points[0]);
-                    Fill(new Rect(start.x-3,start.y-3,6,6),colors[j]);
-                    Label(new Rect(start.x-10,start.y+7,20,23),(j+1).ToString(),14,colors[j]);
+                    Fill(new Rect(start.x-4,start.y-4,8,8),colors[j]);
+                    Label(new Rect(start.x-11,start.y+14,22,25),Numbers[j],16,colors[j]);
                 }
             }
+            GUI.EndGroup();
+            float track = PlayPicker.Height-12;
+            float thumb = track*PlayPicker.Height/(PlayPicker.MaxScroll+PlayPicker.Height);
+            Fill(new Rect(width-11,PlayPicker.Top+4,5,track),Panel);
+            Fill(new Rect(width-11,PlayPicker.Top+4+(track-thumb)*picker.Offset/PlayPicker.MaxScroll,5,thumb),Accent);
         }
 
         void Scoreboard()
@@ -130,18 +161,15 @@ namespace Quarterback
             for (int i = 0; i < 5; i++)
             {
                 Vector2 p = labels[i];
-                if (!inView[i])
+                if (edge[i] != Vector2.zero)
                 {
-                    if (i == target)
-                    {
-                        Vector3 relative = transform.InverseTransformPoint(Field.World(game.Receivers[i],1.4f));
-                        bool left = relative.x < 0;
-                        Box(new Rect(left ? 6 : width-74,212,68,40),left ? "<  #"+(i+1) : "#"+(i+1)+"  >",18,Navy,colors[i]);
-                    }
-                    continue;
+                    Vector2 tip = p+edge[i]*29;
+                    Vector2 wing = new Vector2(-edge[i].y,edge[i].x)*6;
+                    Segment(tip,tip-edge[i]*7+wing,colors[i],3);
+                    Segment(tip,tip-edge[i]*7-wing,colors[i],3);
                 }
-                if (target == i) Fill(new Rect(p.x-21,p.y-21,42,42),Color.white);
-                Box(new Rect(p.x-17,p.y-17,34,34),(i+1).ToString(),24,colors[i],Navy);
+                Fill(new Rect(p.x-20,p.y-20,40,40),target == i ? Color.white : Navy);
+                Box(new Rect(p.x-17,p.y-17,34,34),Numbers[i],24,colors[i],Navy);
             }
             if (game.State == Phase.Flight || game.State == Phase.Run)
             {
@@ -179,12 +207,12 @@ namespace Quarterback
                 for (int i = 0; i < 5; i++)
                 {
                     bool enabled = target < 0 ? eligible[i] : i == target;
-                    if (i == target)
-                    {
-                        Rect r = Button(i);
-                        Fill(new Rect(r.x-4,r.y-4,r.width+8,r.height+8),Color.white);
-                    }
-                    Box(Button(i),(i+1).ToString(),33,enabled ? colors[i] : Panel,enabled ? Navy : Muted);
+                    Rect r = Button(i);
+                    Color tint = enabled ? colors[i] : Muted;
+                    Fill(r,i == target ? Color.white : Navy);
+                    Rect face = new Rect(r.x+3,r.y+3,r.width-6,r.height-10);
+                    Box(face,Numbers[i],42,enabled ? tint : Panel,enabled ? Navy : Muted);
+                    Fill(new Rect(face.x,face.yMax+1,face.width,4),tint*.75f);
                 }
         }
 

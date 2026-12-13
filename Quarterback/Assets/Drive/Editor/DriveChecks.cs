@@ -451,12 +451,51 @@ namespace Quarterback
             return game;
         }
 
+        static void Picker()
+        {
+            Check(PlayPicker.Count == Playbook.Names.Length && PlayPicker.Count%3 == 0, "complete rows");
+            bool[] seen = new bool[PlayPicker.Count];
+            for (int slot = 0; slot < PlayPicker.Count; slot++)
+            {
+                int play = PlayPicker.PlayAt(slot);
+                Check(!seen[play], "duplicate play card");
+                seen[play] = true;
+                foreach (float spot in new[]{ 1f,20,80,99 })
+                {
+                    Route[] routes = Playbook.Build(play,spot,Movement.Receiver);
+                    float depth = PlayPicker.Depth(routes,spot);
+                    Check(depth >= 8 && depth <= 108-spot, "card depth");
+                    foreach (var route in routes)
+                    {
+                        var points = route.Points;
+                        for (int i = 0; i < points.Count-1; i++)
+                            Check(points[i].Y-spot <= depth, "break inside card");
+                    }
+                    if (play == 10 || play == 7) Check(depth <= 10, "short read fills card");
+                }
+            }
+            var picker = new PlayPicker();
+            Check(!picker.Pointer(0,20,300,0,true,false,false), "wait for release");
+            Check(picker.Pointer(0,22,302,.1,false,true,false), "tap selects");
+            picker.Pointer(1,20,400,.2,true,false,false);
+            picker.Pointer(1,20,200,.4,false,false,false);
+            Check(!picker.Pointer(1,20,200,.41,false,true,false) && picker.Offset == 200, "drag scrolls");
+            picker.Tick(.05f);
+            Check(picker.Offset > 200, "scroll momentum");
+            picker.Pointer(2,20,220,.5,true,false,false);
+            Check(!picker.Pointer(2,20,220,.51,false,true,false), "stop fling without selection");
+            picker.Pointer(3,20,220,.6,true,false,false);
+            Check(!picker.Pointer(3,20,220,.61,false,true,true), "canceled tap");
+            picker.Scroll(5000);
+            Check(picker.Offset == PlayPicker.MaxScroll, "last row");
+            picker.Scroll(-5000);
+            Check(picker.Offset == 0, "first row");
+        }
+
         static string Matrix()
         {
             int[] counts = new int[8];
             int[] rates = { 30, 59, 60, 90, 120 };
-            Check(Playbook.Pages.Length == 3 && Playbook.PageSize == 10 &&
-                Playbook.Names.Length == Playbook.Pages.Length * Playbook.PageSize, "play pages");
             for (int p = 0; p < Playbook.Names.Length; p++)
             {
                 Check(Array.IndexOf(Playbook.Names,Playbook.Names[p]) == p, "unique play name");
@@ -504,6 +543,7 @@ namespace Quarterback
         public static void Run()
         {
             Rules();
+            Picker();
             MovementChecks();
             Lead();
             DoubleMoveLead();

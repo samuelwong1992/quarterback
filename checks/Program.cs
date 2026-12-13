@@ -41,7 +41,7 @@ foreach (var (play, receiver, shell, depth) in new[] {
     Console.WriteLine();
 }
 
-int plays = args.Contains("--classic") ? Playbook.PageSize : Playbook.Names.Length;
+int plays = args.Contains("--classic") ? 10 : Playbook.Names.Length;
 var caught = new bool[plays,5];
 int attempts = 0, completions = 0, interceptions = 0, touchdowns = 0;
 foreach (double press in new[]{ .25,.85,1.65,2.45,4.55,Gesture.Clock-Gesture.Windup })
