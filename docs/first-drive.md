@@ -12,8 +12,10 @@
      -executeMethod Quarterback.DriveChecks.Run -quit -logFile -
    ```
 
-4. Set Game view to landscape and press Play. Try 4:3 and a wide phone aspect. Click **Start Drive**, then a play. Use arrow keys while clicking, or drag the joystick. The top left control switches between motion and joystick when a sensor is available. In joystick mode tap Left or Right to move the pad. Recenter faces downfield.
+4. Set Game view to landscape and press Play. Try 4:3 and a wide phone aspect. Click **Play Now**, then a play. Use arrow keys while clicking, or drag the joystick. The top left control switches between motion and joystick when a sensor is available. In joystick mode tap Left or Right to move the pad. Recenter faces downfield.
 5. Blue is offense, red is defense. Read the colored routes, blue line of scrimmage and yellow line to gain. Look toward a wideout to bring their number into view. Tap **Snap**. Tap a lit number once for a lob, double tap the same number for touch or hold for a bullet. Try Four Verticals, look left and follow #1 as he goes deep. Release must happen by five seconds. Keep looking around after release to follow the catch and run. Select **Next Play** or **Drive Result**, then **Play Again** after a win or loss.
+
+6. From the playbook, tap **Menu** and open [Live It](qb-replay.md). Return through **Library → Menu** after a replay. **Play Now** resumes the same down and field position during this session. After a completed drive it starts a fresh series.
 
 ## Run in Xcode Simulator on Apple silicon
 

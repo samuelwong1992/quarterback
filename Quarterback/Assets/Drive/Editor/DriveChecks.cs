@@ -86,7 +86,11 @@ namespace Quarterback
         {
             var game = new Game(11);
             Check(game.State == Phase.Menu, "menu");
-            game.Start();
+            game.LiveIt();
+            Check(game.State == Phase.LiveIt && game.Drive == null, "direct replay entry");
+            game.Home();
+            game.PlayNow();
+            Check(game.State == Phase.Playbook && game.CanResume, "direct drive entry");
             for (int i = 0; i < 2; i++)
             {
                 game.Select(1);
@@ -98,7 +102,9 @@ namespace Quarterback
                 game.Continue();
             }
             Check(game.State == Phase.Result && game.Drive.Last == Outcome.Touchdown, "winning drive");
-            game.Start();
+            game.Home();
+            Check(!game.CanResume, "completed drive cannot resume");
+            game.PlayNow();
             Check(game.State == Phase.Playbook && game.Drive.Spot == 20 && game.Drive.Down == 1, "restart");
             for (int i = 0; i < 4; i++)
             {
@@ -107,6 +113,15 @@ namespace Quarterback
                 game.Advance(5);
                 Check(game.Drive.Last == Outcome.Sack && game.Drive.Spot == 20, "sack clock");
                 game.Continue();
+                if (i == 0)
+                {
+                    game.Home();
+                    game.LiveIt();
+                    Check(game.State == Phase.LiveIt, "switch via menu");
+                    game.Home();
+                    game.PlayNow();
+                    Check(game.State == Phase.Playbook && game.Drive.Down == 2, "resume after replay");
+                }
             }
             Check(game.State == Phase.Result, "losing drive");
             foreach (bool backedUp in new[]{false,true})

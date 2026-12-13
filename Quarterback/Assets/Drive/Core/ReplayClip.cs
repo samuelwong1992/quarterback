@@ -12,6 +12,7 @@ namespace Quarterback
         public int target;
         public string[] ids;
         public float[] times, xy;
+        public bool Practice => gameId == "practice";
         public float Duration => times[times.Length-1];
 
         public bool Valid()

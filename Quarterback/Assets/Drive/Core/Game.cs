@@ -47,6 +47,26 @@ namespace Quarterback
             this.coverage = coverage ?? Movement.Coverage;
         }
 
+        public bool CanResume => Drive != null && !Drive.Over;
+
+        public void Home()
+        {
+            if (State == Phase.Playbook || State == Phase.Result || State == Phase.LiveIt)
+                State = Phase.Menu;
+        }
+
+        public void PlayNow()
+        {
+            if (State != Phase.Menu) return;
+            if (CanResume) State = Phase.Playbook;
+            else Start();
+        }
+
+        public void LiveIt()
+        {
+            if (State == Phase.Menu) State = Phase.LiveIt;
+        }
+
         public void Start()
         {
             Drive = new Series();

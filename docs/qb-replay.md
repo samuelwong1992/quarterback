@@ -1,6 +1,6 @@
-# QB Replay
+# Live It
 
-Open **QB Replay** on the playbook. Select a play and press **Snap**. Dragging the timeline pauses the play. Two ticks mark the release and reception. Look around with motion, the joystick or arrow keys, even while paused. **Library → Playbook** returns to the same drive. The library contains five fictional practice plays, two tracked LA at TB clips and [the 45 imported selector picks](replay-import.md).
+Choose **Live It** at startup. **Real Plays** opens first. Choose **Practice** for fictional situations. Select a play and press **Snap**. The recorded play unfolds from the quarterback’s position. You control the view and playback while the throw follows the original play. Dragging the timeline pauses the play. Two ticks mark the release and reception. Look around with motion, the joystick or arrow keys, even while paused. **Library** returns to the list and **Menu** returns to mode selection. The library contains five fictional practice plays, two tracked LA at TB clips and [the 45 imported selector picks](replay-import.md).
 
 The camera follows the quarterback at a fixed 1.92 yards above the field. It does not estimate gaze. The other 21 actors reuse the drive's procedural models. Positions interpolate linearly in source time. Limbs, facing, blocking posture and the ball's parabolic flight are illustrative. Only completed passes are supported. The camera is the QB, so there is no separate QB body in the view.
 

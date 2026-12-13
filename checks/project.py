@@ -34,6 +34,8 @@ controller, = [body for body in components if controller_guid in body]
 for component in (view, controller):
     assert f"m_GameObject: {{fileID: {camera_id}}}" in component
     assert "m_Enabled: 1" in component
+for asset in ("Modes.png", "Display.ttf", "Display-License.txt"):
+    assert (drive / "Resources" / asset).is_file()
 for shader in ("Gridiron", "Daylight"):
     assert (drive / "Resources" / (shader + ".shader")).is_file()
 settings = (project / "ProjectSettings/ProjectSettings.asset").read_text()
