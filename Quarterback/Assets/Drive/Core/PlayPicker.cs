@@ -3,7 +3,7 @@ using System;
 namespace Quarterback
 {
     // Display order is independent of play IDs used by the seeded simulation.
-    public sealed class PlayPicker
+    public static class PlayPicker
     {
         public const int Columns = 3;
         public const float Top = 82, RowHeight = 221, Height = 458;
@@ -23,11 +23,7 @@ namespace Quarterback
         public static int Count => order.Length;
         public static int PlayAt(int slot) => order[slot];
         public static float MaxScroll => Count/Columns*RowHeight-Height;
-        public float Offset { get; private set; }
-        int? finger;
-        float startX, startY, startOffset, speed;
-        double lastTime;
-        bool dragged;
+        public static VerticalScroll CreateScroll() => new VerticalScroll(Top, Height, MaxScroll);
 
         // Use the deepest designed cut or finish. Long straight runs continue past the arrow.
         public static float Depth(Route[] routes, float spot)
@@ -46,6 +42,32 @@ namespace Quarterback
             }
             return Math.Min(108-spot,depth+1);
         }
+    }
+
+    // Drag and momentum state is independent for each scrollable view.
+    public sealed class VerticalScroll
+    {
+        public readonly float Top, Height;
+        public float MaxScroll { get; private set; }
+
+        public VerticalScroll(float top, float height, float maxScroll = 0)
+        {
+            Top = top;
+            Height = height;
+            MaxScroll = Math.Max(0, maxScroll);
+        }
+
+        public void SetContentHeight(float height)
+        {
+            MaxScroll = Math.Max(0, height - Height);
+            Scroll(0);
+        }
+
+        public float Offset { get; private set; }
+        int? finger;
+        float startX, startY, startOffset, speed;
+        double lastTime;
+        bool dragged;
 
         public void Cancel()
         {

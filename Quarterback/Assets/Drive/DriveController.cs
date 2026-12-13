@@ -64,13 +64,24 @@ namespace Quarterback
         Vector2 stick;
         const float HorizontalGain = 1.06f;
         float yaw, pitch, lastSensorYaw;
-        readonly PlayPicker picker = new PlayPicker();
+        readonly VerticalScroll picker = PlayPicker.CreateScroll();
 
         const string RealismKey = "RealismMode";
         bool settingsOpen;
-        Rect SettingsButton => new Rect(Mid-85,450,170,56);
         Rect RealismButton => new Rect(Mid-190,230,380,64);
-        Rect Action => new Rect(Mid-116, 370, 232, 66);
+        Rect HomeButton => new Rect(12,5,112,44);
+        enum MenuOption { QuickPlay, LiveIt, PlayGame, Settings }
+
+        Rect ModeCard(MenuOption option)
+        {
+            const float gap = 12;
+            float w = Mathf.Min(312,(width-40-3*gap)/4);
+            float h = w*4/3;
+            float left = Mid-(4*w+3*gap)/2;
+            return new Rect(left+(int)option*(w+gap),(H-h)/2+34,w,h);
+        }
+
+        Rect Action => new Rect(Mid-116, game.State == Phase.Result ? 453 : 370, 232, 66);
         Rect Mode => new Rect(8, 8, 132, 52);
         Rect Hand => new Rect(148, 8, 109, 52);
         Rect Center => new Rect(width-140, 8, 132, 52);
@@ -104,6 +115,7 @@ namespace Quarterback
             FingerTouch.onFingerMove -= RecordTouch;
             FingerTouch.onFingerUp -= RecordTouch;
             picker.Cancel();
+            replayScroll.Cancel();
             touches.Clear();
             EnhancedTouchSupport.Disable();
             if (sensor != null && sensor.added) InputSystem.DisableDevice(sensor);
@@ -122,7 +134,9 @@ namespace Quarterback
             if (!paused) sensorStarted = Time.realtimeSinceStartupAsDouble;
             if (paused)
             {
+                playing = false; scrubId = -1;
                 picker.Cancel();
+                replayScroll.Cancel();
                 touches.Clear();
                 if (game.State == Phase.Live) game.Throw.CancelHold();
             }
@@ -132,6 +146,7 @@ namespace Quarterback
         void Start()
         {
             Application.targetFrameRate = 60;
+            LoadModeArt();
             view = GetComponent<Camera>();
             view.clearFlags = CameraClearFlags.Skybox;
             if (!view.TryGetComponent<Skybox>(out var sky)) sky = view.gameObject.AddComponent<Skybox>();
@@ -163,7 +178,7 @@ namespace Quarterback
 
         void ResetInput()
         {
-            stickId = -1;
+            stickId = scrubId = -1;
             stick = Vector2.zero;
             baseline = transform.rotation;
             calibrate = true;
@@ -223,9 +238,8 @@ namespace Quarterback
             {
                 Vector3 body = Field.World(game.Receivers[i],1.4f);
                 Vector3 screen = view.WorldToScreenPoint(body);
-                bool inView = screen.z >= view.nearClipPlane && screen.z <= view.farClipPlane &&
+                eligible[i] = screen.z >= view.nearClipPlane && screen.z <= view.farClipPlane &&
                     safe.Contains((Vector2)screen);
-                eligible[i] = inView && !game.Screened(i);
 
                 // Markers persist at the edge. Never use their clamped positions for input.
                 Vector2 head = GuiPoint(view.WorldToScreenPoint(body+Vector3.up*.87f));
@@ -279,6 +293,14 @@ namespace Quarterback
             // Use the visibility from the last rendered frame for the initial press.
             // Process transitions in event order before advancing to the frame boundary.
             Phase shown = game.State;
+            game.TickMatch(Time.unscaledDeltaTime);
+            if (game.State != shown)
+            {
+                picker.Cancel();
+                ResetInput();
+                touches.Clear();
+                return;
+            }
             while (touches.Count > 0)
             {
                 var touch = touches.Dequeue();
@@ -290,11 +312,13 @@ namespace Quarterback
                 Pointer(shown, mouse.lastUpdateTime, -2, mouse.position.ReadValue(),
                     mouse.leftButton.wasPressedThisFrame, mouse.leftButton.wasReleasedThisFrame);
 
-            if (game.State == Phase.Playbook)
+            if ((game.State == Phase.LiveIt && clip == null) || game.State == Phase.Playbook)
             {
-                picker.Tick(Time.unscaledDeltaTime);
-                if (mouse != null) picker.Scroll(-mouse.scroll.ReadValue().y*.65f);
+                var scroll = game.State == Phase.LiveIt ? replayScroll : picker;
+                scroll.Tick(Time.unscaledDeltaTime);
+                if (mouse != null) scroll.Scroll(-mouse.scroll.ReadValue().y*.65f);
             }
+            if (game.State == Phase.LiveIt) { ReplayUpdate(); return; }
             if (OnField)
             {
                 Look();
@@ -307,8 +331,51 @@ namespace Quarterback
         void Pointer(Phase shown, double timestamp, int id, Vector2 screen, bool down, bool up, bool canceled = false)
         {
             Vector2 p = GuiPoint(screen);
+            if (shown == Phase.Teams)
+            {
+                if (down && game.State == shown) TeamInput(p);
+                return;
+            }
+            if (shown == Phase.Menu || shown == Phase.LiveIt)
+            {
+                if (shown != game.State) return;
+                if (shown == Phase.LiveIt) ReplayInput(id,p,timestamp,down,up,canceled);
+                else if (settingsOpen)
+                {
+                    if (down && HomeButton.Contains(p)) settingsOpen = false;
+                    else if (down && RealismButton.Contains(p))
+                    {
+                        field.SetRealism(!field.Realism);
+                        PlayerPrefs.SetInt(RealismKey,field.Realism ? 1 : 0);
+                        PlayerPrefs.Save();
+                    }
+                }
+                else if (down && ModeCard(MenuOption.Settings).Contains(p)) settingsOpen = true;
+                else if (down && ModeCard(MenuOption.PlayGame).Contains(p)) game.ChooseTeams();
+                else if (down && ModeCard(MenuOption.LiveIt).Contains(p)) OpenLibrary();
+                else if (down && ModeCard(MenuOption.QuickPlay).Contains(p))
+                {
+                    if (!game.CanResume) picker.Scroll(-picker.Offset);
+                    game.PlayNow();
+                }
+                return;
+            }
+            if (down && shown == game.State && (shown == Phase.Playbook || shown == Phase.Result)
+                && HomeButton.Contains(p))
+            {
+                picker.Cancel();
+                if (game.Match != null) field.SetUniforms(null);
+                game.Home();
+                return;
+            }
             if (shown == Phase.Playbook && game.State == shown)
             {
+                if (down && game.CanKick && KickButton.Contains(p))
+                {
+                    picker.Cancel();
+                    game.Kick();
+                    return;
+                }
                 if (!picker.Pointer(id,p.x,p.y,timestamp,down,up,canceled)) return;
                 p.y -= PlayPicker.Top;
                 for (int slot = 0; slot < PlayPicker.Count; slot++)
@@ -339,20 +406,10 @@ namespace Quarterback
         {
             if (!OnField)
             {
-                if (settingsOpen)
-                {
-                    if (Action.Contains(p)) settingsOpen = false;
-                    else if (RealismButton.Contains(p))
-                    {
-                        field.SetRealism(!field.Realism);
-                        PlayerPrefs.SetInt(RealismKey,field.Realism ? 1 : 0);
-                        PlayerPrefs.Save();
-                    }
-                }
-                else if (game.State != Phase.Resolution && SettingsButton.Contains(p)) settingsOpen = true;
-                else if (Action.Contains(p))
+                if (Action.Contains(p))
                 {
                     if (game.State == Phase.Resolution) game.Continue();
+                    else if (game.Match != null) BeginMatch();
                     else { picker.Scroll(-picker.Offset); game.Start(); }
                 }
                 return;

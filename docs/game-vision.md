@@ -8,15 +8,21 @@ A casual, arcade-style iOS game in which the player experiences American footbal
 
 Turning left or right changes the view by roughly the same amount; tilting the phone up or down looks up or down. A recenter control makes the current phone position face straight downfield, supporting seated or standing play. Calibration details and fallback controls are still open.
 
-The game takes strong inspiration from Madden's football and pre-snap play presentation, adapted to a first-person perspective. A session consists of one offensive drive, followed by the option to start again.
+The game takes strong inspiration from Madden's football and pre-snap play presentation, adapted to a first-person perspective. Quick Play is one offensive drive. Play Game is a five-minute team match.
 
 ## Teams and drive
 
 - Seven players per side: the offense has a quarterback, a center, and five eligible receivers; the defense has seven players.
 - The objective is to advance 80 yards down the field using NFL-style downs and first downs. A touchdown wins the drive. An interception or failure to convert on fourth down loses the game, including an incomplete pass or a catch tackled short of the first-down marker.
 - An incomplete pass, including a drop or bat-down, consumes a down and leaves the ball at the previous line of scrimmage. A sack consumes a down with no yardage loss; a fourth-down sack loses the drive. Receivers can catch behind the line and lose yards; a safety in their own end zone ends the drive as a loss.
-- The first version has no game clock, penalties, field goals, or punts. The five-second sack clock remains in effect.
+- Quick Play has no game clock, penalties, field goals, or punts. The five-second sack clock remains in effect.
 - Receivers run routes and defenders play defense. One defender stays with the center in a simulated trench battle; the other six cover. There is no pass rusher. Specific seven-player coverage assignments remain to be decided.
+
+## Play Game
+
+The roster in `Core/Teams.cs` gives each of the 32 parody teams five all-time receivers or tight ends and five defensive backs. The existing seven-a-side formations retain an additional coverage player and a trench defender. Team selection changes names and uniforms. Ratings and movement rules are shared.
+
+A touchdown scores seven. A fourth down within 30 yards of the goal allows an automatic three-point field goal. Every completed drive triggers one immediate reply with a 50% chance of a touchdown, 30% field goal, 15% scoreless possession and 5% interception. The simulated opponent starts at its own 20. Interceptions occur uniformly from there through its attacking 1, without a return. Other outcomes reset the player to their own 20. At zero the higher score wins. Equal scores stand as a tie.
 
 ## Play loop
 
@@ -32,7 +38,7 @@ The quarterback remains stationary. The first milestone is a simple playable gam
 
 ## Screens and HUD
 
-- A simple main menu offers Start Drive; the win/loss screen offers Play Again.
+- The main menu offers Quick Play for an 80-yard drive, Live It for first-person replays and Play Game for team matches. The drive summary shows passing and yardage stats with Play Again and Menu controls.
 - The initial version is offline and single-player, with no account or login. No tutorial or audio is required initially; both can be added later.
 - Support landscape layouts on both iPhone and iPad. Android is a potential future platform, not a first-version deliverable; avoid unnecessary platform lock-in.
 - Before the snap, show down and distance, field position, a first-down marker on the field, and receiver indicators, alongside the route art and necessary controls.
@@ -47,7 +53,7 @@ Players can select motion or an on-screen joystick-like look control, including 
 
 - Five receiver buttons: 1 and 2 at bottom left, 3, 4, and 5 at bottom right.
 - Each receiver has a visible number above their head matching their button.
-- A receiver's button lights up when that receiver is visible in the viewport; otherwise it is disabled. The precise visibility test remains open.
+- A receiver’s button lights up when their torso is inside the safe viewport, even through traffic. Offscreen targets are disabled.
 - A throw releases 0.37 seconds after the initial press of a receiver button. If the first press is held continuously for the entire window, it is a bullet. If the first press is released and the button is pressed a second time during the window, it is a touch pass, even if the second press is still held at release. If the first press is released and there is no second press in the window, it is a lob. If the sack clock reaches zero before the ball is released, the quarterback is sacked instead. Other input edge cases remain to be specified.
 - Throw type determines ball speed and trajectory arc. Catch, interception, and bat-down outcomes depend on defender proximity and whether the selected throw is appropriate. When the ball passes over a defender, its height factors into whether that defender can intercept or bat it down. Exact calculations and balancing remain open.
 - Use a small amount of randomness. Open NFL-level receivers should rarely drop catchable passes; coverage and throw choice should matter more than random drops.

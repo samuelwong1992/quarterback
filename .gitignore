@@ -38,3 +38,6 @@ sysinfo.txt
 Thumbs.db
 !checks/DriveChecks.csproj
 checks/bin/
+
+# Source renders copied into Unity Resources
+/generated_images/

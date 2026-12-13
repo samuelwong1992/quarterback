@@ -48,9 +48,73 @@ namespace Quarterback
             this.coverage = coverage ?? Movement.Coverage;
         }
 
-        public void Start()
+        Series savedDrive;
+        public Match Match { get; private set; }
+        public bool CanKick => Match != null && State == Phase.Playbook &&
+            Drive.Down == 4 && Drive.Spot >= 70;
+        public bool BetweenDrives => Match != null && State == Phase.Resolution &&
+            (Drive.Over || Match.Kicked);
+
+        public void ChooseTeams()
         {
-            Drive = new Series();
+            if (State == Phase.Menu) State = Phase.Teams;
+        }
+
+        public void StartMatch(Team home, Team away)
+        {
+            if (State != Phase.Teams && !(State == Phase.Result && Match != null)) return;
+            if (Match == null) savedDrive = Drive;
+            Match = new Match(home,away);
+            Start();
+        }
+
+        public void TickMatch(double seconds)
+        {
+            if (Match == null || State == Phase.Result || seconds <= 0) return;
+            Match.Tick(seconds);
+            if (Match.Remaining > 0) return;
+            if (!BetweenDrives) Match.Record(Drive);
+            State = Phase.Result;
+        }
+
+        public void Kick()
+        {
+            if (!CanKick) return;
+            Match.EndDrive(Drive,true,random);
+            State = Phase.Resolution;
+        }
+
+        public bool CanResume => Drive != null && !Drive.Over;
+
+        public void Home()
+        {
+            if (State != Phase.Playbook && State != Phase.Result && State != Phase.LiveIt && State != Phase.Teams) return;
+            if (Match != null)
+            {
+                Drive = savedDrive;
+                savedDrive = null;
+                Match = null;
+            }
+            State = Phase.Menu;
+        }
+
+        public void PlayNow()
+        {
+            if (State != Phase.Menu) return;
+            if (CanResume) State = Phase.Playbook;
+            else Start();
+        }
+
+        public void LiveIt()
+        {
+            if (State == Phase.Menu) State = Phase.LiveIt;
+        }
+
+        public void Start() => StartDrive(20);
+
+        void StartDrive(int spot)
+        {
+            Drive = new Series(spot);
             Defense = null;
             Array.Clear(Velocities,0,5);
             Array.Clear(Facing,0,5);
@@ -78,21 +142,6 @@ namespace Quarterback
         public V Trench(bool defender) =>
             QB + new V(.16f * (float)Math.Sin(Time * 9), defender ? 6.68f : 6);
 
-        public bool Screened(int receiver)
-        {
-            // The torso sightline stays within the players' full standing height.
-            V ray = Receivers[receiver] - QB;
-            bool Blocks(V player)
-            {
-                V offset = player - QB;
-                float t = V.Dot(offset, ray) / ray.LengthSquared();
-                return t > 0 && t < 1 && (offset - t * ray).LengthSquared() < .34f * .34f;
-            }
-            foreach (V defender in Defense.Players)
-                if (Blocks(defender)) return true;
-            return Blocks(Trench(false)) || Blocks(Trench(true));
-        }
-
         double snappedAt;
 
         public void Snap(double timestamp = 0)
@@ -108,11 +157,21 @@ namespace Quarterback
             AdvanceUntil(timestamp - snappedAt);
         }
 
-        public void Continue() { State = Drive.Over ? Phase.Result : Phase.Playbook; }
+        public void Continue()
+        {
+            if (State != Phase.Resolution) return;
+            if (BetweenDrives)
+            {
+                StartDrive(Match.NextSpot);
+                Match.BeginDrive();
+            }
+            else State = Drive.Over ? Phase.Result : Phase.Playbook;
+        }
 
         void Finish(Outcome outcome, float spot = 0)
         {
-            Drive.Resolve(outcome, spot);
+            Drive.Resolve(outcome, spot, landing.Y);
+            if (Drive.Over) Match?.EndDrive(Drive,false,random);
             State = Phase.Resolution;
         }
 

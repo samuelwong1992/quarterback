@@ -6,7 +6,7 @@ namespace Quarterback
     sealed partial class Field
     {
         public bool Realism { get; private set; }
-        readonly Rig[] rigs = new Rig[13];
+        readonly Rig[] rigs = new Rig[21];
         Vector3 catchPoint;
 
         sealed class Rig
@@ -20,16 +20,25 @@ namespace Quarterback
         // vertex-colored mesh, shared by all players in the same uniform.
         sealed class Sculpt
         {
+            readonly List<(int start,int count,Part part)> spans = new();
             readonly List<Vector3> vertices = new List<Vector3>();
             readonly List<int> indices = new List<int>();
             readonly List<Color> colors = new List<Color>();
             const int Sides = 16;
 
+            readonly Field field;
+            readonly bool away;
+            public Sculpt(Field field,bool away) { this.field = field; this.away = away; }
+
             public void Profile(string paint, params (float y,float rx,float rz,float z)[] rings)
             {
-                ColorUtility.TryParseHtmlString("#"+paint,out Color tint);
+                string hex = paint == "Helmet" ? (away ? Red : Blue) : paint == "Pants" ? (away ? Navy : White) : paint;
+                ColorUtility.TryParseHtmlString("#"+hex,out Color tint);
                 if (QualitySettings.activeColorSpace == ColorSpace.Linear) tint = tint.linear;
                 int start = vertices.Count;
+                if (paint == Blue || paint == Red || paint == "Helmet" || paint == "Pants")
+                    spans.Add((start,rings.Length*Sides,paint == "Helmet" ? Part.Helmet :
+                        paint == "Pants" ? Part.Trim : Part.Shirt));
                 foreach (var ring in rings)
                 {
                     int row = vertices.Count;
@@ -64,6 +73,8 @@ namespace Quarterback
                 mesh.SetColors(colors);
                 mesh.SetTriangles(indices,0);
                 mesh.RecalculateNormals();
+                field.kits.Add((mesh,away,colors.ToArray(),new List<(int,int,Part)>(spans)));
+                spans.Clear();
                 vertices.Clear();
                 indices.Clear();
                 colors.Clear();
@@ -71,13 +82,13 @@ namespace Quarterback
             }
         }
 
-        void BuildRigs(int first,int end,string jersey,string pants)
+        void BuildRigs(int first,int end,string jersey)
         {
-            var s = new Sculpt();
+            var s = new Sculpt(this,jersey == Red);
             const string skin = "945137", black = "101827";
             s.Profile(jersey,(-.08f,.19f,.15f,0),(.12f,.18f,.13f,0),(.29f,.22f,.155f,0),
                 (.44f,.29f,.19f,.015f),(.55f,.31f,.165f,0),(.61f,.21f,.13f,0),(.63f,.1f,.1f,0));
-            s.Profile(pants,(-.105f,.17f,.135f,0),(-.04f,.215f,.17f,-.01f),(.08f,.194f,.15f,0));
+            s.Profile("Pants",(-.105f,.17f,.135f,0),(-.04f,.215f,.17f,-.01f),(.08f,.194f,.15f,0));
             s.Profile(black,(.065f,.20f,.155f,0),(.105f,.196f,.148f,0));
             s.Oval(skin,0,.64f,0,.104f,.12f,.102f);
             for (int side = -1; side <= 1; side += 2)
@@ -87,14 +98,14 @@ namespace Quarterback
             }
             Mesh chest = s.Finish("Jersey and shoulder pads");
 
-            s.Oval(jersey,0,.02f,0,.164f,.187f,.19f);
+            s.Oval("Helmet",0,.02f,0,.164f,.187f,.19f);
             s.Oval(White,0,.025f,0,.027f,.187f,.191f);
             s.Oval(black,0,.006f,.107f,.155f,.087f,.122f);
             s.Oval("51718B",0,.04f,.204f,.093f,.012f,.023f);
             s.Oval(White,0,-.126f,.136f,.081f,.044f,.059f);
             for (int side = -1; side <= 1; side += 2)
             {
-                s.Oval(jersey,side*.134f,-.052f,.012f,.036f,.081f,.094f);
+                s.Oval("Helmet",side*.134f,-.052f,.012f,.036f,.081f,.094f);
                 s.Oval(black,side*.168f,-.035f,.012f,.006f,.024f,.023f);
                 s.Oval(Navy,side*.139f,-.067f,.14f,.014f,.015f,.104f);
                 s.Oval(Navy,side*.086f,-.087f,.234f,.011f,.055f,.013f);
@@ -102,7 +113,7 @@ namespace Quarterback
             foreach (float y in new[]{-.049f,-.119f}) s.Oval(Navy,0,y,.232f,.15f,.013f,.017f);
             Mesh helmet = s.Finish("Striped helmet and face cage");
 
-            s.Profile(pants,(-.49f,.075f,.08f,0),(-.4f,.094f,.105f,.012f),
+            s.Profile("Pants",(-.49f,.075f,.08f,0),(-.4f,.094f,.105f,.012f),
                 (-.22f,.119f,.139f,.012f),(-.08f,.123f,.146f,-.012f),(.05f,.092f,.107f,0));
             s.Profile(jersey,(-.385f,.1f,.111f,.012f),(-.35f,.105f,.118f,.012f));
             Mesh thigh = s.Finish("Padded thigh");
@@ -131,8 +142,10 @@ namespace Quarterback
                 bone.gameObject.AddComponent<MeshRenderer>().sharedMaterial = uniforms;
                 return bone;
             }
-            for (int i = first; i < end; i++)
+            // Share the same uniform meshes with the extra replay linemen.
+            for (int slot = first; slot < end+4; slot++)
             {
+                int i = slot < end ? slot : slot-end+(first == 0 ? 13 : 17);
                 var r = rigs[i] = new Rig();
                 r.hips = Pivot(players[i],"Athlete",Vector3.zero);
                 r.chest = Bone(r.hips,chest,0,0);
@@ -153,8 +166,14 @@ namespace Quarterback
             if (Realism == enabled) return;
             if (rigs[0] == null)
             {
-                BuildRigs(0,6,Blue,White);
-                BuildRigs(6,13,Red,Navy);
+                if (players[13] == null)
+                {
+                    BuildTeam(13,4,Blue,White);
+                    BuildTeam(17,4,Red,Navy);
+                    for (int i=13; i<21; i++) players[i].gameObject.SetActive(false);
+                }
+                BuildRigs(0,6,Blue);
+                BuildRigs(6,13,Red);
             }
             Realism = enabled;
             ball.localScale = Vector3.one*(enabled ? .62f : 1);
@@ -167,17 +186,26 @@ namespace Quarterback
             }
         }
 
-        void PosePlayer(Game game,int i,float phase,float pace,bool trench)
+        void GuideCatch(float time)
+        {
+            ball.position = Vector3.Lerp(ball.position,catchPoint,Mathf.SmoothStep(0,1,1+time/.055f));
+        }
+
+        void Carry(int target)
+        {
+            ball.position = catchPoint;
+            ball.rotation = rigs[target].chest.rotation*Quaternion.Euler(-28,0,0);
+        }
+
+        void PosePlayer(int i,float phase,float pace,bool trench,bool target,float time,Vector3 toQB)
         {
             Rig r = rigs[i];
-            bool target = game.Throw.Target == i && (game.State == Phase.Flight || game.State == Phase.Run);
-            float time = game.SecondsFromArrival;
             float reach = target ? Mathf.SmoothStep(0,1,(time+.29f)/.24f) : 0;
             float tuck = Mathf.SmoothStep(0,1,time/.32f);
             float turn = 0;
             if (target)
             {
-                Vector3 pass = players[i].InverseTransformDirection(World(game.QB-game.Receivers[i]));
+                Vector3 pass = players[i].InverseTransformDirection(toQB);
                 turn = Mathf.Clamp(Mathf.Atan2(pass.x,pass.z)*Mathf.Rad2Deg,-85,85)*reach*(1-tuck);
             }
 

@@ -2,27 +2,52 @@ using System;
 
 namespace Quarterback
 {
-    public enum Phase { Menu, Playbook, Ready, Live, Flight, Run, Resolution, Result }
+    public enum Phase { Menu, Playbook, Ready, Live, Flight, Run, Resolution, Result, LiveIt, Teams }
     public enum Outcome { Sack, Drop, Batted, Interception, Tackle, Sideline, Safety, Touchdown }
     public enum Pass { Lob, Touch, Bullet }
 
     public sealed class Series
     {
+        public Series(float start = 20)
+        {
+            Spot = start;
+            Marker = Math.Min(100,start+10);
+        }
+
         public int Down { get; private set; } = 1;
-        public float Spot { get; private set; } = 20;
-        public float Marker { get; private set; } = 30;
+        public float Spot { get; private set; }
+        public float Marker { get; private set; }
         public bool Over { get; private set; }
         public Outcome Last { get; private set; }
         public float Gain { get; private set; }
 
-        public void Resolve(Outcome result, float yard = 0)
+        public int Plays { get; private set; }
+        public int Sacks { get; private set; }
+        public int Attempts => Plays - Sacks;
+        public int Completions { get; private set; }
+        public float TotalYards { get; private set; }
+        public float AirYards { get; private set; }
+        public float Yac => TotalYards - AirYards;
+        public float YardsPerPlay => Plays == 0 ? 0 : TotalYards / Plays;
+        public float AverageAir => Completions == 0 ? 0 : AirYards / Completions;
+        public float AverageYac => Completions == 0 ? 0 : Yac / Completions;
+        public float Longest { get; private set; }
+
+        public void Resolve(Outcome result, float yard = 0, float? catchYard = null)
         {
             if (Over) throw new InvalidOperationException();
+            Plays++;
+            if (result == Outcome.Sack) Sacks++;
             Gain = 0;
             if (result == Outcome.Tackle || result == Outcome.Sideline)
             {
                 float next = Math.Max(0, Math.Min(100, yard));
                 Gain = next - Spot;
+                // Measure downfield from scrimmage. End-zone catches stop at the goal line.
+                Completions++;
+                AirYards += Math.Clamp(catchYard ?? next, 0, 100) - Spot;
+                TotalYards += Gain;
+                if (Completions == 1 || Gain > Longest) Longest = Gain;
                 Spot = next;
                 if (Spot == 100) result = Outcome.Touchdown;
                 if (Spot == 0) result = Outcome.Safety;

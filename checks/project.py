@@ -34,6 +34,16 @@ controller, = [body for body in components if controller_guid in body]
 for component in (view, controller):
     assert f"m_GameObject: {{fileID: {camera_id}}}" in component
     assert "m_Enabled: 1" in component
+for asset in ("Display.ttf", "Display-License.txt"):
+    assert (drive / "Resources" / asset).is_file()
+for sheet in ("ModePortraits.bytes", "TeamAndSettings.bytes"):
+    art = drive / "Resources" / sheet
+    with art.open("rb") as stream:
+        header = stream.read(24)
+    assert header.startswith(b"\x89PNG\r\n\x1a\n"), "Portraits must be PNG bytes"
+    assert int.from_bytes(header[16:20], "big") == 1536 and int.from_bytes(header[20:24], "big") == 1024
+assert not any(json.loads(path.read_text())["gameId"] == "practice"
+               for path in (drive / "Resources/Replays").glob("*.json"))
 for shader in ("Gridiron", "Daylight"):
     assert (drive / "Resources" / (shader + ".shader")).is_file()
 settings = (project / "ProjectSettings/ProjectSettings.asset").read_text()
