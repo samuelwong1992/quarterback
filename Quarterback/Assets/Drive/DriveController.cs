@@ -138,6 +138,7 @@ namespace Quarterback
         void Start()
         {
             Application.targetFrameRate = 60;
+            LoadModeArt();
             view = GetComponent<Camera>();
             view.clearFlags = CameraClearFlags.Skybox;
             if (!view.TryGetComponent<Skybox>(out var sky)) sky = view.gameObject.AddComponent<Skybox>();

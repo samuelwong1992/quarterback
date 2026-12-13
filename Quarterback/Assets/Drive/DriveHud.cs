@@ -11,7 +11,60 @@ namespace Quarterback
         readonly Color[] colors = new Color[5];
         static readonly Color Ice = new Color32(103,207,255,255);
         GUIStyle font, display;
-        [SerializeField] Texture2D modeArt;
+        Texture2D modeArt;
+
+        void LoadModeArt()
+        {
+            // Ship the PNG unchanged. Decode once into an uncompressed texture on
+            // every target, including simulators with limited GPU format support.
+            var source = Resources.Load<TextAsset>("ModePortraits");
+            var texture = new Texture2D(2,2,TextureFormat.RGBA32,false);
+            if (source != null && ImageConversion.LoadImage(texture,source.bytes,true))
+            {
+                texture.wrapMode = TextureWrapMode.Clamp;
+                texture.filterMode = FilterMode.Bilinear;
+                modeArt = texture;
+#if UNITY_EDITOR
+                StartCoroutine(CheckMenuPortraits());
+#endif
+            }
+            else
+            {
+                Destroy(texture);
+                Debug.LogError("Could not decode Resources/ModePortraits.bytes");
+            }
+            if (source != null) Resources.UnloadAsset(source);
+        }
+
+        static Rect PortraitArea(Rect card) => new Rect(card.x+1,card.y+1,card.width-2,251);
+
+#if UNITY_EDITOR
+        // A valid texture reference can still draw black. Check the composited
+        // Game view once, away from the tags and text, without saving a screenshot.
+        System.Collections.IEnumerator CheckMenuPortraits()
+        {
+            yield return new WaitForEndOfFrame();
+            if (game.State != Phase.Menu || scale <= 0) yield break;
+            Texture2D frame = ScreenCapture.CaptureScreenshotAsTexture();
+            foreach (bool replay in new[] { false, true })
+            {
+                Rect area = PortraitArea(ModeCard(replay));
+                int colored = 0;
+                for (int row = 1; row < 12; row++)
+                    for (int col = 1; col < 16; col++)
+                    {
+                        float x = safe.xMin + (area.x + area.width*col/16)*scale;
+                        float y = safe.yMax - (area.y + 220f*row/12)*scale;
+                        Color pixel = frame.GetPixelBilinear(x/Screen.width,y/Screen.height);
+                        // Expect blue stadium lights on Live It and yellow on Play Now.
+                        if ((replay ? pixel.b-pixel.r : pixel.g-pixel.b) > .2f) colored++;
+                    }
+                if (colored < 20)
+                    Debug.LogError((replay ? "Live It" : "Play Now")+" portrait missing or incorrect in the rendered menu.");
+            }
+            Destroy(frame);
+        }
+#endif
 
         void Heading(Rect r, string text, int size, Color ink, TextAnchor anchor = TextAnchor.MiddleCenter)
         {
@@ -35,7 +88,6 @@ namespace Quarterback
 
         void MainMenu()
         {
-            if (modeArt == null) modeArt = Resources.Load<Texture2D>("Modes");
             float left = ModeCard(false).x;
             for (int i=0; i<3; i++)
                 Segment(new Vector2(left+4+i*11,66),new Vector2(left+15+i*11,32),Accent,7);
@@ -50,15 +102,16 @@ namespace Quarterback
             Rect card = ModeCard(replay);
             Color tint = replay ? Ice : Accent;
             Fill(card,Panel);
-            // Reserve the upper area exclusively for the artwork. Crop the two
-            // portraits independently, anchored at the top of each helmet.
             if (modeArt != null)
             {
-                Rect art = new Rect(card.x+1,card.y+1,card.width-2,251);
-                float u = Mathf.Min(.496f,art.width/art.height*.40f);
-                float v = u*modeArt.width*art.height/(modeArt.height*art.width);
-                float center = replay ? .75f : .25f;
-                GUI.DrawTextureWithTexCoords(art,modeArt,new Rect(center-u/2,1-v,u,v),false);
+                // Clip the full sheet to one portrait using the playbook's normal
+                // GUI texture path. Bleed two units past the edge to hide the seam.
+                Rect art = PortraitArea(card);
+                float half = art.width+4;
+                float height = 2*half*modeArt.height/modeArt.width;
+                GUI.BeginGroup(art);
+                GUI.DrawTexture(new Rect(replay ? -half-2 : -2,0,2*half,height),modeArt);
+                GUI.EndGroup();
             }
             float x = card.x+22;
             string tag = replay ? "QB REPLAY" : game.CanResume ? "RESUME DRIVE" : "80-YARD DRIVE";
@@ -135,6 +188,7 @@ namespace Quarterback
 
         void OnDestroy()
         {
+            if (modeArt != null) Destroy(modeArt);
             foreach (var diagram in diagrams)
                 if (diagram.image != null) Destroy(diagram.image);
         }
