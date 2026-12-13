@@ -73,7 +73,7 @@ namespace Quarterback
             return new Rect(replay ? Mid+9 : Mid-w-9,96,w,416);
         }
 
-        Rect Action => new Rect(Mid-116, 370, 232, 66);
+        Rect Action => new Rect(Mid-116, game.State == Phase.Result ? 453 : 370, 232, 66);
         Rect Mode => new Rect(8, 8, 132, 52);
         Rect Hand => new Rect(148, 8, 109, 52);
         Rect Center => new Rect(width-140, 8, 132, 52);
@@ -228,9 +228,8 @@ namespace Quarterback
             {
                 Vector3 body = Field.World(game.Receivers[i],1.4f);
                 Vector3 screen = view.WorldToScreenPoint(body);
-                bool inView = screen.z >= view.nearClipPlane && screen.z <= view.farClipPlane &&
+                eligible[i] = screen.z >= view.nearClipPlane && screen.z <= view.farClipPlane &&
                     safe.Contains((Vector2)screen);
-                eligible[i] = inView && !game.Screened(i);
 
                 // Markers persist at the edge. Never use their clamped positions for input.
                 Vector2 head = GuiPoint(view.WorldToScreenPoint(body+Vector3.up*.87f));

@@ -36,6 +36,10 @@ for component in (view, controller):
     assert "m_Enabled: 1" in component
 for asset in ("Modes.png", "Display.ttf", "Display-License.txt"):
     assert (drive / "Resources" / asset).is_file()
+art = drive / "Resources/Modes.png"
+assert f"modeArt: {{fileID: 2800000, guid: {guid(art)}, type: 3}}" in controller
+assert not any(json.loads(path.read_text())["gameId"] == "practice"
+               for path in (drive / "Resources/Replays").glob("*.json"))
 for shader in ("Gridiron", "Daylight"):
     assert (drive / "Resources" / (shader + ".shader")).is_file()
 settings = (project / "ProjectSettings/ProjectSettings.asset").read_text()

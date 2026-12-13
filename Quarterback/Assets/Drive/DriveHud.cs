@@ -11,7 +11,7 @@ namespace Quarterback
         readonly Color[] colors = new Color[5];
         static readonly Color Ice = new Color32(103,207,255,255);
         GUIStyle font, display;
-        Texture2D modeArt, fade;
+        [SerializeField] Texture2D modeArt;
 
         void Heading(Rect r, string text, int size, Color ink, TextAnchor anchor = TextAnchor.MiddleCenter)
         {
@@ -36,17 +36,6 @@ namespace Quarterback
         void MainMenu()
         {
             if (modeArt == null) modeArt = Resources.Load<Texture2D>("Modes");
-            if (fade == null)
-            {
-                fade = new Texture2D(1,128,TextureFormat.RGBA32,false) { wrapMode = TextureWrapMode.Clamp };
-                for (int y=0; y<128; y++)
-                {
-                    Color ink = Navy;
-                    ink.a = Mathf.SmoothStep(1,0,Mathf.InverseLerp(14,78,y));
-                    fade.SetPixel(0,y,ink);
-                }
-                fade.Apply(false,true);
-            }
             float left = ModeCard(false).x;
             for (int i=0; i<3; i++)
                 Segment(new Vector2(left+4+i*11,66),new Vector2(left+15+i*11,32),Accent,7);
@@ -61,11 +50,16 @@ namespace Quarterback
             Rect card = ModeCard(replay);
             Color tint = replay ? Ice : Accent;
             Fill(card,Panel);
-            // Each half of the sheet is a portrait. Keep the helmet in frame on wide phones.
-            Rect art = new Rect(card.x+1,card.y+1,card.width-2,card.height-2);
-            float visible = Mathf.Min(1,art.height*0.92f/art.width);
-            GUI.DrawTextureWithTexCoords(art,modeArt,new Rect(replay ? .502f : .002f,1-visible,.496f,visible));
-            GUI.DrawTexture(art,fade);
+            // Reserve the upper area exclusively for the artwork. Crop the two
+            // portraits independently, anchored at the top of each helmet.
+            if (modeArt != null)
+            {
+                Rect art = new Rect(card.x+1,card.y+1,card.width-2,251);
+                float u = Mathf.Min(.496f,art.width/art.height*.40f);
+                float v = u*modeArt.width*art.height/(modeArt.height*art.width);
+                float center = replay ? .75f : .25f;
+                GUI.DrawTextureWithTexCoords(art,modeArt,new Rect(center-u/2,1-v,u,v),false);
+            }
             float x = card.x+22;
             string tag = replay ? "QB REPLAY" : game.CanResume ? "RESUME DRIVE" : "80-YARD DRIVE";
             Box(new Rect(x,card.y+239,140,27),tag,14,tint,Navy);
@@ -141,7 +135,6 @@ namespace Quarterback
 
         void OnDestroy()
         {
-            if (fade != null) Destroy(fade);
             foreach (var diagram in diagrams)
                 if (diagram.image != null) Destroy(diagram.image);
         }
@@ -267,26 +260,61 @@ namespace Quarterback
             Fill(new Rect(width-11,scroll.Top+4+(track-thumb)*scroll.Offset/scroll.MaxScroll,5,thumb),tint);
         }
 
+        void DriveSummary(string reason, Color tint)
+        {
+            var s = game.Drive;
+            BackToMenu();
+            Heading(new Rect(0,4,width,50),"DRIVE STATS",37,Color.white);
+            Label(new Rect(0,52,width,30),reason,18,tint);
+
+            float pitch = Mathf.Min(255,(width-32)/3);
+            void Stat(int index, string caption, string value)
+            {
+                float x = Mid + (index%3-1.5f)*pitch;
+                float y = 94 + index/3*86;
+                Rect cell = new Rect(x+4,y,pitch-8,78);
+                Fill(cell,Panel);
+                Label(new Rect(cell.x,y+5,cell.width,23),caption,15,Muted);
+                Heading(new Rect(cell.x,y+25,cell.width,48),value,36,index < 3 ? Accent : Color.white);
+            }
+
+            string PerCatch(float value) => s.Completions == 0 ? "-" : value.ToString("0.0");
+            Stat(0,"PLAYS",s.Plays.ToString());
+            Stat(1,"TOTAL YARDS",s.TotalYards.ToString("0.#"));
+            Stat(2,"YARDS / PLAY",s.YardsPerPlay.ToString("0.0"));
+            Stat(3,"COMP / ATT",s.Completions+" / "+s.Attempts);
+            Stat(4,"COMPLETION %",s.Attempts == 0 ? "-" : (100f*s.Completions/s.Attempts).ToString("0.#")+"%");
+            Stat(5,"SACKS",s.Sacks.ToString());
+            Stat(6,"AIR YARDS",s.AirYards.ToString("0.#"));
+            Stat(7,"AIR YDS / CATCH",PerCatch(s.AverageAir));
+            Stat(8,"LONGEST GAIN",PerCatch(s.Longest));
+            Stat(9,"TOTAL YAC",s.Yac.ToString("0.#"));
+            Stat(10,"YAC / CATCH",PerCatch(s.AverageYac));
+            Stat(11,"YARDS / CATCH",s.Completions == 0 ? "-" : (s.TotalYards/s.Completions).ToString("0.0"));
+            Box(Action,"PLAY AGAIN",22,Accent,Navy);
+        }
+
         void Scoreboard()
         {
-            bool result = game.State == Phase.Result;
             var s = game.Drive;
             bool win = s.Last == Outcome.Touchdown;
             string reason = win ? "TOUCHDOWN" : s.Last == Outcome.Interception ? "INTERCEPTION" :
                 s.Last == Outcome.Safety ? "SAFETY" : "TURNOVER ON DOWNS";
-            string title = result ? (win ? "DRIVE WON" : "DRIVE LOST") :
-                new[]{"SACK","DROPPED","BATTED DOWN","INTERCEPTION","TACKLED","OUT OF BOUNDS","SAFETY","TOUCHDOWN"}[(int)s.Last];
-            string detail = result ? reason : (s.Gain == 0 ? "" : s.Gain.ToString("+0.#;-0.#")+" YD    /    ")
-                + (s.Over ? reason : Situation());
-            string action = result ? "PLAY AGAIN" : s.Over ? "DRIVE RESULT" : "NEXT PLAY";
-            if (result) BackToMenu();
             Color tint = s.Over && !win ? ReadColors[2] : Accent;
+            if (game.State == Phase.Result)
+            {
+                DriveSummary(reason,tint);
+                return;
+            }
+            string title = new[]{"SACK","DROPPED","BATTED DOWN","INTERCEPTION","TACKLED","OUT OF BOUNDS","SAFETY","TOUCHDOWN"}[(int)s.Last];
+            string detail = s.Over ? (reason == title ? "DRIVE COMPLETE" : reason) : Situation();
+            if (s.Gain != 0) detail = s.Gain.ToString("+0.#;-0.#")+" YD    /    "+detail;
             Fill(new Rect(Mid-266,114,532,208),Navy);
             Fill(new Rect(Mid-266,114,532,5),tint);
-            Label(new Rect(Mid-200,133,400,32),result ? "FINAL RESULT" : "PLAY RESULT",16,Muted);
+            Label(new Rect(Mid-200,133,400,32),"PLAY RESULT",16,Muted);
             Heading(new Rect(0,158,width,88),title,66,Color.white);
             Label(new Rect(0,247,width,48),detail,21,tint);
-            Box(Action,action,22,Accent,Navy);
+            Box(Action,s.Over ? "DRIVE STATS" : "NEXT PLAY",22,Accent,Navy);
         }
 
         void LookControls()
@@ -317,15 +345,6 @@ namespace Quarterback
                 }
                 Fill(new Rect(p.x-20,p.y-20,40,40),target == i ? Color.white : Navy);
                 Box(new Rect(p.x-17,p.y-17,34,34),Numbers[i],24,colors[i],Navy);
-            }
-            if (game.State == Phase.Flight || game.State == Phase.Run)
-            {
-                Vector3 projected = view.WorldToScreenPoint(Field.World(game.Ball,game.Height));
-                if (projected.z > 0 && safe.Contains((Vector2)projected))
-                {
-                    Vector2 p = GuiPoint(projected);
-                    Fill(new Rect(p.x-5,p.y-5,10,10),new Color(1,.63f,.08f));
-                }
             }
             LookControls();
             if (!motion) Box(Hand,right ? "RIGHT" : "LEFT",17,Panel,Accent);

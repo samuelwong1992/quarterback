@@ -1,2 +1,8 @@
 fileFormatVersion: 2
 guid: be50c8ff30f548208dd54c72f02ac325
+TextureImporter:
+  mipmaps:
+    enableMipMap: 0
+  nPOTScale: 0
+  textureType: 0
+  maxTextureSize: 2048

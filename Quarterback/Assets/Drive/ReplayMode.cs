@@ -6,10 +6,7 @@ namespace Quarterback
 {
     public sealed partial class DriveController
     {
-        readonly List<ReplayClip> tracked = new(), practice = new();
-        bool showPractice;
-        List<ReplayClip> Library => showPractice ? practice : tracked;
-        Rect LibraryTab(bool drills) => new Rect(width-(drills ? 159 : 314),5,147,44);
+        readonly List<ReplayClip> library = new();
         ReplayClip clip;
         bool playing;
         const float LibraryTop = 64, RowPitch = 119;
@@ -23,11 +20,9 @@ namespace Quarterback
         void OpenLibrary()
         {
             game.LiveIt();
-            if (tracked.Count + practice.Count != 0)
-            {
-                SelectLibrary(false);
-                return;
-            }
+            replayScroll.Cancel();
+            replayScroll.Scroll(-replayScroll.Offset);
+            if (library.Count != 0) return;
             foreach (var asset in Resources.LoadAll<TextAsset>("Replays"))
             {
                 try
@@ -38,24 +33,14 @@ namespace Quarterback
                         Debug.LogWarning("Invalid replay " + asset.name);
                         continue;
                     }
-                    var list = item.Practice ? practice : tracked;
-                    if (list.Exists(c => c.gameId == item.gameId && c.playId == item.playId))
+                    if (library.Exists(c => c.gameId == item.gameId && c.playId == item.playId))
                         Debug.LogWarning("Duplicate replay " + asset.name);
-                    else list.Add(item);
+                    else library.Add(item);
                 }
                 catch (ArgumentException) { Debug.LogWarning("Unreadable replay " + asset.name); }
             }
-            tracked.Sort((a,b) => string.CompareOrdinal(a.title,b.title));
-            practice.Sort((a,b) => string.CompareOrdinal(a.title,b.title));
-            SelectLibrary(false);
-        }
-
-        void SelectLibrary(bool drills)
-        {
-            showPractice = drills;
-            replayScroll.Cancel();
-            replayScroll.Scroll(-replayScroll.Offset);
-            replayScroll.SetContentHeight(Library.Count*RowPitch);
+            library.Sort((a,b) => string.CompareOrdinal(a.title,b.title));
+            replayScroll.SetContentHeight(library.Count*RowPitch);
         }
 
         void ReplayInput(int id, Vector2 p, double timestamp, bool down, bool up, bool canceled)
@@ -68,16 +53,11 @@ namespace Quarterback
                     game.Home();
                     return;
                 }
-                if (down && (LibraryTab(false).Contains(p) || LibraryTab(true).Contains(p)))
-                {
-                    SelectLibrary(LibraryTab(true).Contains(p));
-                    return;
-                }
                 if (!replayScroll.Pointer(id,p.x,p.y,timestamp,down,up,canceled)) return;
                 p.y -= LibraryTop;
                 int index = Mathf.FloorToInt((p.y+replayScroll.Offset)/RowPitch);
-                if (index < 0 || index >= Library.Count || !Row(index).Contains(p)) return;
-                clip = Library[index];
+                if (index < 0 || index >= library.Count || !Row(index).Contains(p)) return;
+                clip = library[index];
                 field.ReplayActive(true);
                 elapsed = 0;
                 speed = 1;
@@ -138,15 +118,14 @@ namespace Quarterback
             {
                 BackToMenu();
                 Heading(new Rect(144,0,210,50),"LIVE IT",32,Ice,TextAnchor.MiddleLeft);
-                Box(LibraryTab(false),"REAL PLAYS  "+tracked.Count,15,showPractice ? Panel : Ice,showPractice ? Muted : Navy);
-                Box(LibraryTab(true),"PRACTICE  "+practice.Count,15,showPractice ? Ice : Panel,showPractice ? Navy : Muted);
+                Label(new Rect(width-204,5,192,44),library.Count+" REAL PLAYS",16,Muted);
                 GUI.BeginGroup(new Rect(0,LibraryTop,width,replayScroll.Height));
                 int first = Mathf.FloorToInt(replayScroll.Offset/RowPitch);
-                for (int i=first; i<Library.Count; i++)
+                for (int i=first; i<library.Count; i++)
                 {
                     Rect r = Row(i);
                     if (r.y >= replayScroll.Height) break;
-                    ReplayClip item = Library[i];
+                    ReplayClip item = library[i];
                     Fill(r,Panel);
                     Fill(new Rect(r.x,r.y,4,r.height),Ice);
                     bool iconic = !string.IsNullOrEmpty(item.iconicDescription);
@@ -165,7 +144,7 @@ namespace Quarterback
                 }
                 GUI.EndGroup();
                 ScrollIndicator(replayScroll,Ice);
-                if (Library.Count == 0) Label(new Rect(0,225,width,60),"No valid replay files",20,Muted);
+                if (library.Count == 0) Label(new Rect(0,225,width,60),"No valid replay files",20,Muted);
                 return;
             }
             LookControls();

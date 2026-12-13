@@ -32,7 +32,7 @@ The quarterback remains stationary. The first milestone is a simple playable gam
 
 ## Screens and HUD
 
-- The main menu offers Play Now for an 80-yard drive and Live It for first-person replays. The result screen offers Play Again and Menu.
+- The main menu offers Play Now for an 80-yard drive and Live It for first-person replays. The drive summary shows passing and yardage stats with Play Again and Menu controls.
 - The initial version is offline and single-player, with no account or login. No tutorial or audio is required initially; both can be added later.
 - Support landscape layouts on both iPhone and iPad. Android is a potential future platform, not a first-version deliverable; avoid unnecessary platform lock-in.
 - Before the snap, show down and distance, field position, a first-down marker on the field, and receiver indicators, alongside the route art and necessary controls.
@@ -47,7 +47,7 @@ Players can select motion or an on-screen joystick-like look control, including 
 
 - Five receiver buttons: 1 and 2 at bottom left, 3, 4, and 5 at bottom right.
 - Each receiver has a visible number above their head matching their button.
-- A receiver's button lights up when that receiver is visible in the viewport; otherwise it is disabled. The precise visibility test remains open.
+- A receiver’s button lights up when their torso is inside the safe viewport, even through traffic. Offscreen targets are disabled.
 - A throw releases 0.37 seconds after the initial press of a receiver button. If the first press is held continuously for the entire window, it is a bullet. If the first press is released and the button is pressed a second time during the window, it is a touch pass, even if the second press is still held at release. If the first press is released and there is no second press in the window, it is a lob. If the sack clock reaches zero before the ball is released, the quarterback is sacked instead. Other input edge cases remain to be specified.
 - Throw type determines ball speed and trajectory arc. Catch, interception, and bat-down outcomes depend on defender proximity and whether the selected throw is appropriate. When the ball passes over a defender, its height factors into whether that defender can intercept or bat it down. Exact calculations and balancing remain open.
 - Use a small amount of randomness. Open NFL-level receivers should rarely drop catchable passes; coverage and throw choice should matter more than random drops.
