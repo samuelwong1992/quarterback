@@ -5,7 +5,6 @@ namespace Quarterback
 {
     sealed partial class Field
     {
-        public bool Realism { get; private set; }
         readonly Rig[] rigs = new Rig[21];
         Vector3 catchPoint;
 
@@ -13,6 +12,7 @@ namespace Quarterback
         {
             public Transform hips, chest, helmet;
             public readonly Transform[] thigh = new Transform[2], calf = new Transform[2],
+                boot = new Transform[2],
                 arm = new Transform[2], forearm = new Transform[2];
         }
 
@@ -120,10 +120,11 @@ namespace Quarterback
             s.Profile(White,(-.43f,.055f,.067f,0),(-.32f,.06f,.068f,0),
                 (-.157f,.085f,.101f,-.018f),(-.055f,.08f,.086f,0),(.045f,.077f,.084f,0));
             s.Profile(jersey,(-.153f,.087f,.103f,-.018f),(-.092f,.086f,.098f,-.009f));
+            Mesh calf = s.Finish("Sock");
             s.Profile(black,(-.51f,.079f,.171f,.077f),(-.463f,.085f,.178f,.078f),
                 (-.428f,.08f,.139f,.041f),(-.38f,.066f,.083f,0));
             s.Profile(jersey,(-.517f,.078f,.17f,.077f),(-.5f,.082f,.174f,.077f));
-            Mesh calf = s.Finish("Sock and molded cleat");
+            Mesh boot = s.Finish("Cleat");
 
             s.Profile(skin,(-.34f,.063f,.069f,0),(-.217f,.083f,.091f,0),(-.08f,.089f,.099f,0));
             s.Oval(jersey,0,-.055f,0,.112f,.15f,.129f);
@@ -142,10 +143,12 @@ namespace Quarterback
                 bone.gameObject.AddComponent<MeshRenderer>().sharedMaterial = uniforms;
                 return bone;
             }
-            // Share the same uniform meshes with the extra replay linemen.
+            // Slots 13–20 complete both lines and are reused by replays.
             for (int slot = first; slot < end+4; slot++)
             {
                 int i = slot < end ? slot : slot-end+(first == 0 ? 13 : 17);
+                players[i] = Pivot(null,jersey == Blue ? "Offense" : "Defense",Vector3.zero);
+                Shape(players[i],"114735",new Vector3(0,.018f,0),new Vector3(1.15f,.023f,.72f),PrimitiveType.Sphere);
                 var r = rigs[i] = new Rig();
                 r.hips = Pivot(players[i],"Athlete",Vector3.zero);
                 r.chest = Bone(r.hips,chest,0,0);
@@ -155,34 +158,10 @@ namespace Quarterback
                     float side = k*2-1;
                     r.thigh[k] = Bone(r.hips,thigh,side*.12f,0);
                     r.calf[k] = Bone(r.thigh[k],calf,0,-.46f);
+                    r.boot[k] = Bone(r.calf[k],boot,0,0);
                     r.arm[k] = Bone(r.chest,arm,side*.315f,.49f);
                     r.forearm[k] = Bone(r.arm[k],glove,0,-.32f);
                 }
-            }
-        }
-
-        public void SetRealism(bool enabled)
-        {
-            if (Realism == enabled) return;
-            if (rigs[0] == null)
-            {
-                if (players[13] == null)
-                {
-                    BuildTeam(13,4,Blue,White);
-                    BuildTeam(17,4,Red,Navy);
-                    for (int i=13; i<21; i++) players[i].gameObject.SetActive(false);
-                }
-                BuildRigs(0,6,Blue);
-                BuildRigs(6,13,Red);
-            }
-            Realism = enabled;
-            ball.localScale = Vector3.one*(enabled ? .62f : 1);
-            for (int i = 0; i < players.Length; i++)
-            {
-                rigs[i].hips.gameObject.SetActive(enabled);
-                torsos[i].gameObject.SetActive(!enabled);
-                legs[2*i].gameObject.SetActive(!enabled);
-                legs[2*i+1].gameObject.SetActive(!enabled);
             }
         }
 
@@ -197,7 +176,7 @@ namespace Quarterback
             ball.rotation = rigs[target].chest.rotation*Quaternion.Euler(-28,0,0);
         }
 
-        void PosePlayer(int i,float phase,float pace,bool trench,bool target,float time,Vector3 toQB)
+        void PosePlayer(int i,float phase,float pace,bool target,float time,Vector3 toQB)
         {
             Rig r = rigs[i];
             float reach = target ? Mathf.SmoothStep(0,1,(time+.29f)/.24f) : 0;
@@ -210,8 +189,8 @@ namespace Quarterback
             }
 
             float swing = Mathf.Sin(phase);
-            float lean = trench ? 32 : Mathf.Lerp(6+10*pace,2,reach*(1-tuck));
-            float height = trench ? 0 : .98f+.044f*pace*swing*swing;
+            float lean = Mathf.Lerp(6+10*pace,2,reach*(1-tuck));
+            float height = .98f+.044f*pace*swing*swing;
             r.chest.localRotation = Quaternion.Euler(lean,turn+9*swing*pace*(1-reach),0);
             r.helmet.localRotation = Quaternion.Euler(-lean*.8f,turn*.48f,0);
             Vector3 pocket = Vector3.Lerp(new Vector3(0,.54f,.52f),new Vector3(-.252f,.276f,.227f),tuck);
@@ -222,8 +201,10 @@ namespace Quarterback
                 float side = 2*k-1;
                 float step = side*swing*pace;
                 float recovery = Mathf.Max(0,side*Mathf.Cos(phase))*pace;
-                r.thigh[k].localRotation = Quaternion.Euler(trench ? -47 : -10-43*step-17*recovery,0,side*(trench ? 19 : 3));
-                r.calf[k].localRotation = Quaternion.Euler(trench ? 70 : 17+73*recovery,0,0);
+                r.thigh[k].localRotation = Quaternion.Euler(-10-43*step-17*recovery,0,side*3);
+                r.calf[k].localRotation = Quaternion.Euler(17+73*recovery,0,0);
+
+                r.boot[k].SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
 
                 // Keep the lowest point of each sole above the turf, allowing
                 // both feet to leave the ground during the flight of a stride.
@@ -235,8 +216,8 @@ namespace Quarterback
                 height = Mathf.Max(height,-knee-Mathf.Min(toe,heel));
 
                 Transform upper = r.arm[k], lower = r.forearm[k];
-                upper.localRotation = Quaternion.Euler(trench ? -104 : 8+43*step,0,side*8);
-                lower.localRotation = Quaternion.Euler(trench ? -26 : -35-46*pace,0,0);
+                upper.localRotation = Quaternion.Euler(8+43*step,0,side*8);
+                lower.localRotation = Quaternion.Euler(-35-46*pace,0,0);
                 if (!target) continue;
                 float weight = k == 0 ? reach : reach*(1-tuck);
                 Vector3 hand = pocket+Vector3.right*(side*.115f);

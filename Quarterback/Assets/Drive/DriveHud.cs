@@ -103,9 +103,9 @@ namespace Quarterback
             {
                 BackToMenu();
                 Heading(new Rect(0,130,width,70),"SETTINGS",48,Color.white,TextAnchor.MiddleCenter);
-                Box(RealismButton,field.Realism ? "REALISM MODE     ON" : "REALISM MODE     OFF",
-                    23,field.Realism ? Accent : Panel,field.Realism ? Navy : Color.white);
-                Label(new Rect(0,300,width,44),"Detailed players with animated strides and catches",18,Muted);
+                Box(PadSideButton,right ? "LOOK PAD     RIGHT" : "LOOK PAD     LEFT",
+                    23,Panel,Accent);
+                Label(new Rect(0,300,width,44),"Tap to switch sides for touch controls.",18,Muted);
                 return;
             }
             Rect first = ModeCard(MenuOption.QuickPlay);

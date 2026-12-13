@@ -66,9 +66,9 @@ namespace Quarterback
         float yaw, pitch, lastSensorYaw;
         readonly VerticalScroll picker = PlayPicker.CreateScroll();
 
-        const string RealismKey = "RealismMode";
+        const string PadSideKey = "RightPad";
         bool settingsOpen;
-        Rect RealismButton => new Rect(Mid-190,230,380,64);
+        Rect PadSideButton => new Rect(Mid-190,230,380,64);
         Rect HomeButton => new Rect(12,5,112,44);
         enum MenuOption { QuickPlay, LiveIt, PlayGame, Settings }
 
@@ -156,7 +156,7 @@ namespace Quarterback
             view.nearClipPlane = .08f;
             view.farClipPlane = 180;
             field = new Field();
-            field.SetRealism(PlayerPrefs.GetInt(RealismKey) == 1);
+            right = PlayerPrefs.GetInt(PadSideKey) == 1;
             transform.SetPositionAndRotation(new Vector3(0,8,4),Quaternion.Euler(12,0,0));
             sensor = AttitudeSensor.current;
             if (sensor != null)
@@ -343,12 +343,7 @@ namespace Quarterback
                 else if (settingsOpen)
                 {
                     if (down && HomeButton.Contains(p)) settingsOpen = false;
-                    else if (down && RealismButton.Contains(p))
-                    {
-                        field.SetRealism(!field.Realism);
-                        PlayerPrefs.SetInt(RealismKey,field.Realism ? 1 : 0);
-                        PlayerPrefs.Save();
-                    }
+                    else if (down && PadSideButton.Contains(p)) TogglePadSide();
                 }
                 else if (down && ModeCard(MenuOption.Settings).Contains(p)) settingsOpen = true;
                 else if (down && ModeCard(MenuOption.PlayGame).Contains(p)) game.ChooseTeams();
@@ -402,6 +397,13 @@ namespace Quarterback
             if (up && game.State == Phase.Live) game.Throw.Lift(id);
         }
 
+        void TogglePadSide()
+        {
+            right = !right;
+            ResetInput();
+            PlayerPrefs.SetInt(PadSideKey,right ? 1 : 0);
+        }
+
         void Press(int id, Vector2 p, double timestamp)
         {
             if (!OnField)
@@ -420,7 +422,7 @@ namespace Quarterback
                 motion = !motion;
                 ResetInput();
             }
-            else if (!motion && Hand.Contains(p)) { right = !right; ResetInput(); }
+            else if (!motion && Hand.Contains(p)) TogglePadSide();
             else if (!motion && Pad.Contains(p) && stickId == -1) stickId = id;
             else if (game.State == Phase.Ready && Snap.Contains(p)) game.Snap(timestamp);
             else if (game.State == Phase.Live)

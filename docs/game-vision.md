@@ -16,11 +16,11 @@ The game takes strong inspiration from Madden's football and pre-snap play prese
 - The objective is to advance 80 yards down the field using NFL-style downs and first downs. A touchdown wins the drive. An interception or failure to convert on fourth down loses the game, including an incomplete pass or a catch tackled short of the first-down marker.
 - An incomplete pass, including a drop or bat-down, consumes a down and leaves the ball at the previous line of scrimmage. A sack consumes a down with no yardage loss; a fourth-down sack loses the drive. Receivers can catch behind the line and lose yards; a safety in their own end zone ends the drive as a loss.
 - Quick Play has no game clock, penalties, field goals, or punts. The five-second sack clock remains in effect.
-- Receivers run routes and defenders play defense. One defender stays with the center in a simulated trench battle; the other six cover. There is no pass rusher. Specific seven-player coverage assignments remain to be decided.
+- Receivers run routes and defenders play defense. In seven-on-seven play one defender engages the center while six defenders cover. Full lines appear only in Live It replays. The pocket animation follows the snap clock and does not change pass outcomes.
 
 ## Play Game
 
-The roster in `Core/Teams.cs` gives each of the 32 parody teams five all-time receivers or tight ends and five defensive backs. The existing seven-a-side formations retain an additional coverage player and a trench defender. Team selection changes names and uniforms. Ratings and movement rules are shared.
+The roster in `Core/Teams.cs` gives each of the 32 parody teams five all-time receivers or tight ends and five defensive backs. The QB, center, sixth coverage player and defender over the center complete the seven-on-seven formations. Team selection changes names and uniforms. Ratings and movement rules are shared.
 
 A touchdown scores seven. A fourth down within 30 yards of the goal allows an automatic three-point field goal. Every completed drive triggers one immediate reply with a 50% chance of a touchdown, 30% field goal, 15% scoreless possession and 5% interception. The simulated opponent starts at its own 20. Interceptions occur uniformly from there through its attacking 1, without a return. Other outcomes reset the player to their own 20. At zero the higher score wins. Equal scores stand as a tie.
 
