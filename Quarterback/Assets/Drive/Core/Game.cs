@@ -139,9 +139,6 @@ namespace Quarterback
             State = Phase.Ready;
         }
 
-        public V Trench(bool defender) =>
-            QB + new V(.16f * (float)Math.Sin(Time * 9), defender ? 6.68f : 6);
-
         double snappedAt;
 
         public void Snap(double timestamp = 0)

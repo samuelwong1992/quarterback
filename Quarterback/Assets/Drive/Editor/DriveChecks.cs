@@ -10,6 +10,26 @@ namespace Quarterback
             if (!ok) throw new Exception(name);
         }
 
+        static void LinePlay()
+        {
+            var positions = new Vector2[2];
+            for (int frame=0; frame<=1200; frame++)
+            {
+                float time = frame/120f;
+                for (int i=0; i<positions.Length; i++)
+                {
+                    Vector2 pos = Pocket.At(i==1,time);
+                    Check(pos.Y > 2 && pos.Y < 8,"pocket depth");
+                    if (frame>0) Check(Vector2.Distance(pos,positions[i]) < .06f,"continuous line movement");
+                    for (int j=0; j<i; j++)
+                        Check(Vector2.Distance(pos,positions[j]) > .85f,"line spacing");
+                    positions[i] = pos;
+                }
+            }
+            Check(Pocket.At(false,0) == new Vector2(0,6),"center at line of scrimmage");
+            Check(Pocket.At(false,1).Y < 6,"center steps back");
+        }
+
         static void Matches()
         {
             var codes = new System.Collections.Generic.HashSet<string>();
@@ -684,6 +704,7 @@ namespace Quarterback
         public static void Run()
         {
             Rules();
+            LinePlay();
             Matches();
             Picker();
             MovementChecks();
