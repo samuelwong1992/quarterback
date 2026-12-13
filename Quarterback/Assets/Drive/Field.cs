@@ -72,14 +72,54 @@ namespace Quarterback
             return joint;
         }
 
+        // Remember which vertices belong to each uniform part before combining
+        // the geometry. Only the four shared meshes per side need recoloring.
+        enum Part { Shirt, Trim, Helmet }
+        readonly Dictionary<Transform,Part> pending = new();
+        readonly List<(Mesh mesh, bool away, Color[] original, List<(int start,int count,Part part)> spans)> kits = new();
+
+        public void SetUniforms(Match match)
+        {
+            Color Paint(string hex)
+            {
+                ColorUtility.TryParseHtmlString("#"+hex,out Color color);
+                return QualitySettings.activeColorSpace == ColorSpace.Linear ? color.linear : color;
+            }
+            foreach (var kit in kits)
+            {
+                if (match == null) { kit.mesh.colors = kit.original; continue; }
+                Team team = kit.away ? match.Away : match.Home;
+                Color primary = Paint(team.Primary), trim = Paint(team.Trim);
+                Color shirt = kit.away ? Paint(White) : primary;
+                var colors = (Color[])kit.original.Clone();
+                foreach (var span in kit.spans)
+                {
+                    Color tint = span.part == Part.Helmet ? primary : span.part == Part.Trim ? trim : shirt;
+                    for (int i=span.start; i<span.start+span.count; i++) colors[i] = tint;
+                }
+                kit.mesh.colors = colors;
+            }
+            for (int i=0; i<5; i++)
+            {
+                players[i].name = match == null ? "Offense" : match.Home.Offense[i];
+                players[i+6].name = match == null ? "Defense" : match.Away.Defense[i];
+            }
+        }
+
         // Combine colored parts into a single draw. Team members share each rigid mesh.
-        Mesh Bake(Transform joint)
+        Mesh Bake(Transform joint, int first = -1)
         {
             var parts = new List<CombineInstance>();
             var colors = new List<Color>();
+            var spans = new List<(int,int,Part)>();
             foreach (MeshFilter filter in joint.GetComponentsInChildren<MeshFilter>(true))
             {
                 Mesh source = filter.sharedMesh;
+                if (pending.TryGetValue(filter.transform,out Part role))
+                {
+                    spans.Add((colors.Count,source.vertexCount,role));
+                    pending.Remove(filter.transform);
+                }
                 parts.Add(new CombineInstance { mesh = source,
                     transform = joint.worldToLocalMatrix * filter.transform.localToWorldMatrix });
                 Color color = filter.GetComponent<MeshRenderer>().sharedMaterial.color;
@@ -92,6 +132,7 @@ namespace Quarterback
             var mesh = new Mesh { name = joint.name };
             mesh.CombineMeshes(parts.ToArray());
             mesh.SetColors(colors);
+            if (first == 0 || first == 6) kits.Add((mesh,first == 6,colors.ToArray(),spans));
             joint.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
             joint.gameObject.AddComponent<MeshRenderer>().sharedMaterial = uniforms;
             return mesh;
@@ -99,13 +140,17 @@ namespace Quarterback
 
         void BuildTeam(int first, int count, string shirt, string trim)
         {
+            void Kit(Transform root, Part role, Vector3 pos, Vector3 size, PrimitiveType type = PrimitiveType.Cube)
+            {
+                pending[Shape(root,role == Part.Trim ? trim : shirt,pos,size,type)] = role;
+            }
             var body = Pivot(null,"Pads and helmet",Vector3.zero);
-            Shape(body,shirt,new Vector3(0,1.13f,0),new Vector3(.62f,.68f,.43f));
-            Shape(body,shirt,new Vector3(0,1.39f,0),new Vector3(.94f,.38f,.59f),PrimitiveType.Sphere);
-            Shape(body,trim,new Vector3(0,.86f,0),new Vector3(.65f,.16f,.46f));
+            Kit(body,Part.Shirt,new Vector3(0,1.13f,0),new Vector3(.62f,.68f,.43f));
+            Kit(body,Part.Shirt,new Vector3(0,1.39f,0),new Vector3(.94f,.38f,.59f),PrimitiveType.Sphere);
+            Kit(body,Part.Trim,new Vector3(0,.86f,0),new Vector3(.65f,.16f,.46f));
             Shape(body,White,new Vector3(0,.94f,0),new Vector3(.65f,.055f,.47f));
             Shape(body,Navy,new Vector3(0,1.57f,0),new Vector3(.33f,.27f,.34f));
-            Shape(body,shirt,new Vector3(0,1.79f,0),new Vector3(.57f,.55f,.61f),PrimitiveType.Sphere);
+            Kit(body,Part.Helmet,new Vector3(0,1.79f,0),new Vector3(.57f,.55f,.61f),PrimitiveType.Sphere);
             Shape(body,White,new Vector3(0,1.80f,0),new Vector3(.09f,.56f,.62f),PrimitiveType.Sphere);
             Shape(body,"071A2C",new Vector3(0,1.78f,.21f),new Vector3(.49f,.24f,.25f),PrimitiveType.Sphere);
             Shape(body,"79C7DA",new Vector3(0,1.815f,.321f),new Vector3(.26f,.028f,.027f));
@@ -113,28 +158,28 @@ namespace Quarterback
             for (int side = -1; side <= 1; side += 2)
             {
                 Shape(body,White,new Vector3(side*.19f,1.70f,.27f),new Vector3(.033f,.14f,.12f));
-                Shape(body,trim,new Vector3(side*.26f,1.76f,0),new Vector3(.06f,.15f,.15f),PrimitiveType.Sphere);
+                Kit(body,Part.Trim,new Vector3(side*.26f,1.76f,0),new Vector3(.06f,.15f,.15f),PrimitiveType.Sphere);
                 Shape(body,White,new Vector3(0,1.31f,side*.222f),new Vector3(.29f,.055f,.025f));
             }
-            Bake(body);
+            Bake(body,first);
 
             var arm = Pivot(null,"Sleeve and glove",Vector3.zero);
-            Shape(arm,shirt,new Vector3(0,-.07f,0),new Vector3(.29f,.36f,.38f),PrimitiveType.Sphere);
+            Kit(arm,Part.Shirt,new Vector3(0,-.07f,0),new Vector3(.29f,.36f,.38f),PrimitiveType.Sphere);
             Shape(arm,White,new Vector3(0,-.19f,0),new Vector3(.225f,.055f,.27f));
             Shape(arm,Navy,new Vector3(0,-.32f,0),new Vector3(.18f,.24f,.19f));
             Shape(arm,Navy,new Vector3(0,-.40f,.12f),new Vector3(.175f,.18f,.32f));
             Shape(arm,White,new Vector3(0,-.40f,.30f),Vector3.one*.21f,PrimitiveType.Sphere);
-            Bake(arm);
+            Bake(arm,first);
 
             var thigh = Pivot(null,"Thigh",Vector3.zero);
-            Shape(thigh,trim,new Vector3(0,-.18f,0),new Vector3(.27f,.43f,.34f));
-            Shape(thigh,shirt,new Vector3(0,-.345f,0),new Vector3(.275f,.055f,.345f));
-            Bake(thigh);
+            Kit(thigh,Part.Trim,new Vector3(0,-.18f,0),new Vector3(.27f,.43f,.34f));
+            Kit(thigh,Part.Shirt,new Vector3(0,-.345f,0),new Vector3(.275f,.055f,.345f));
+            Bake(thigh,first);
             var shin = Pivot(null,"Sock and cleat",Vector3.zero);
             Shape(shin,White,new Vector3(0,-.16f,0),new Vector3(.185f,.34f,.21f));
-            Shape(shin,shirt,new Vector3(0,-.09f,0),new Vector3(.195f,.06f,.22f));
+            Kit(shin,Part.Shirt,new Vector3(0,-.09f,0),new Vector3(.195f,.06f,.22f));
             Shape(shin,Navy,new Vector3(0,-.365f,.055f),new Vector3(.23f,.15f,.39f));
-            Bake(shin);
+            Bake(shin,first);
 
             for (int i = first; i < first+count; i++)
             {

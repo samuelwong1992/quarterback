@@ -67,10 +67,15 @@ namespace Quarterback
         readonly VerticalScroll picker = PlayPicker.CreateScroll();
 
         Rect HomeButton => new Rect(12,5,112,44);
-        Rect ModeCard(bool replay)
+        enum MenuOption { QuickPlay, LiveIt, PlayGame, Settings }
+
+        Rect ModeCard(MenuOption option)
         {
-            float w = Mathf.Min(510,Mid-32);
-            return new Rect(replay ? Mid+9 : Mid-w-9,96,w,416);
+            const float gap = 12;
+            float w = Mathf.Min(312,(width-40-3*gap)/4);
+            float h = w*4/3;
+            float left = Mid-(4*w+3*gap)/2;
+            return new Rect(left+(int)option*(w+gap),(H-h)/2+34,w,h);
         }
 
         Rect Action => new Rect(Mid-116, game.State == Phase.Result ? 453 : 370, 232, 66);
@@ -284,6 +289,14 @@ namespace Quarterback
             // Use the visibility from the last rendered frame for the initial press.
             // Process transitions in event order before advancing to the frame boundary.
             Phase shown = game.State;
+            game.TickMatch(Time.unscaledDeltaTime);
+            if (game.State != shown)
+            {
+                picker.Cancel();
+                ResetInput();
+                touches.Clear();
+                return;
+            }
             while (touches.Count > 0)
             {
                 var touch = touches.Dequeue();
@@ -314,12 +327,18 @@ namespace Quarterback
         void Pointer(Phase shown, double timestamp, int id, Vector2 screen, bool down, bool up, bool canceled = false)
         {
             Vector2 p = GuiPoint(screen);
+            if (shown == Phase.Teams)
+            {
+                if (down && game.State == shown) TeamInput(p);
+                return;
+            }
             if (shown == Phase.Menu || shown == Phase.LiveIt)
             {
                 if (shown != game.State) return;
                 if (shown == Phase.LiveIt) ReplayInput(id,p,timestamp,down,up,canceled);
-                else if (down && ModeCard(true).Contains(p)) OpenLibrary();
-                else if (down && ModeCard(false).Contains(p))
+                else if (down && ModeCard(MenuOption.PlayGame).Contains(p)) game.ChooseTeams();
+                else if (down && ModeCard(MenuOption.LiveIt).Contains(p)) OpenLibrary();
+                else if (down && ModeCard(MenuOption.QuickPlay).Contains(p))
                 {
                     if (!game.CanResume) picker.Scroll(-picker.Offset);
                     game.PlayNow();
@@ -330,11 +349,18 @@ namespace Quarterback
                 && HomeButton.Contains(p))
             {
                 picker.Cancel();
+                if (game.Match != null) field.SetUniforms(null);
                 game.Home();
                 return;
             }
             if (shown == Phase.Playbook && game.State == shown)
             {
+                if (down && game.CanKick && KickButton.Contains(p))
+                {
+                    picker.Cancel();
+                    game.Kick();
+                    return;
+                }
                 if (!picker.Pointer(id,p.x,p.y,timestamp,down,up,canceled)) return;
                 p.y -= PlayPicker.Top;
                 for (int slot = 0; slot < PlayPicker.Count; slot++)
@@ -368,6 +394,7 @@ namespace Quarterback
                 if (Action.Contains(p))
                 {
                     if (game.State == Phase.Resolution) game.Continue();
+                    else if (game.Match != null) BeginMatch();
                     else { picker.Scroll(-picker.Offset); game.Start(); }
                 }
                 return;

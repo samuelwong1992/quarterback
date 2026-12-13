@@ -11,32 +11,37 @@ namespace Quarterback
         readonly Color[] colors = new Color[5];
         static readonly Color Ice = new Color32(103,207,255,255);
         GUIStyle font, display;
-        Texture2D modeArt;
+        Texture2D modeArt, teamAndSettings;
 
         void LoadModeArt()
         {
+            modeArt = LoadSheet("ModePortraits");
+            teamAndSettings = LoadSheet("TeamAndSettings");
+#if UNITY_EDITOR
+            StartCoroutine(CheckMenuPortraits());
+#endif
+        }
+
+        static Texture2D LoadSheet(string name)
+        {
             // Ship the PNG unchanged. Decode once into an uncompressed texture on
             // every target, including simulators with limited GPU format support.
-            var source = Resources.Load<TextAsset>("ModePortraits");
+            var source = Resources.Load<TextAsset>(name);
             var texture = new Texture2D(2,2,TextureFormat.RGBA32,false);
             if (source != null && ImageConversion.LoadImage(texture,source.bytes,true))
             {
                 texture.wrapMode = TextureWrapMode.Clamp;
                 texture.filterMode = FilterMode.Bilinear;
-                modeArt = texture;
-#if UNITY_EDITOR
-                StartCoroutine(CheckMenuPortraits());
-#endif
             }
             else
             {
                 Destroy(texture);
-                Debug.LogError("Could not decode Resources/ModePortraits.bytes");
+                texture = null;
+                Debug.LogError($"Could not decode Resources/{name}.bytes");
             }
             if (source != null) Resources.UnloadAsset(source);
+            return texture;
         }
-
-        static Rect PortraitArea(Rect card) => new Rect(card.x+1,card.y+1,card.width-2,251);
 
 #if UNITY_EDITOR
         // A valid texture reference can still draw black. Check the composited
@@ -46,21 +51,27 @@ namespace Quarterback
             yield return new WaitForEndOfFrame();
             if (game.State != Phase.Menu || scale <= 0) yield break;
             Texture2D frame = ScreenCapture.CaptureScreenshotAsTexture();
-            foreach (bool replay in new[] { false, true })
+            foreach (MenuOption option in System.Enum.GetValues(typeof(MenuOption)))
             {
-                Rect area = PortraitArea(ModeCard(replay));
+                Rect area = ModeCard(option);
                 int colored = 0;
                 for (int row = 1; row < 12; row++)
                     for (int col = 1; col < 16; col++)
                     {
                         float x = safe.xMin + (area.x + area.width*col/16)*scale;
-                        float y = safe.yMax - (area.y + 220f*row/12)*scale;
+                        float y = safe.yMax - (area.y + area.height*.55f*row/12)*scale;
                         Color pixel = frame.GetPixelBilinear(x/Screen.width,y/Screen.height);
-                        // Expect blue stadium lights on Live It and yellow on Play Now.
-                        if ((replay ? pixel.b-pixel.r : pixel.g-pixel.b) > .2f) colored++;
+                        float contrast = option switch
+                        {
+                            MenuOption.QuickPlay => pixel.g-pixel.b,
+                            MenuOption.LiveIt => pixel.b-pixel.r,
+                            MenuOption.PlayGame => pixel.r-pixel.b,
+                            _ => pixel.b-pixel.g
+                        };
+                        if (contrast > .2f) colored++;
                     }
                 if (colored < 20)
-                    Debug.LogError((replay ? "Live It" : "Play Now")+" portrait missing or incorrect in the rendered menu.");
+                    Debug.LogError(option+" portrait missing or incorrect in the rendered menu.");
             }
             Destroy(frame);
         }
@@ -88,41 +99,48 @@ namespace Quarterback
 
         void MainMenu()
         {
-            float left = ModeCard(false).x;
+            Rect first = ModeCard(MenuOption.QuickPlay);
+            float left = first.x, y = first.y-48;
             for (int i=0; i<3; i++)
-                Segment(new Vector2(left+4+i*11,66),new Vector2(left+15+i*11,32),Accent,7);
-            Heading(new Rect(left+49,16,300,62),"QUARTERBACK",44,Color.white,TextAnchor.MiddleLeft);
-            Label(new Rect(width-left-168,25,168,50),"SELECT MODE",17,Muted);
-            DrawMode(false);
-            DrawMode(true);
+                Segment(new Vector2(left+4+i*11,y+17),new Vector2(left+15+i*11,y-17),Accent,7);
+            Heading(new Rect(left+49,y-31,300,62),"QUARTERBACK",44,Color.white,TextAnchor.MiddleLeft);
+            Label(new Rect(width-left-168,y-25,168,50),"SELECT MODE",17,Muted);
+
+            DrawMode(MenuOption.QuickPlay,modeArt,Accent,"QUICK PLAY",
+                game.CanResume ? "RESUME DRIVE" : "80-YARD DRIVE",
+                game.CanResume ? Situation() : "Call the play and lead the drive.");
+            DrawMode(MenuOption.LiveIt,modeArt,Ice,"LIVE IT","QB REPLAY","Relive real plays as the QB.");
+            DrawMode(MenuOption.PlayGame,teamAndSettings,new Color32(255,164,79,255),
+                "PLAY GAME","TEAM PLAY","Lead your team to victory.");
+            DrawMode(MenuOption.Settings,teamAndSettings,new Color32(208,164,255,255),
+                "SETTINGS","PREFERENCES","Adjust game settings.");
         }
 
-        void DrawMode(bool replay)
+        void DrawMode(MenuOption option, Texture2D sheet, Color tint, string title, string tag, string detail)
         {
-            Rect card = ModeCard(replay);
-            Color tint = replay ? Ice : Accent;
-            Fill(card,Panel);
-            if (modeArt != null)
+            Rect card = ModeCard(option);
+            if (sheet != null)
             {
-                // Clip the full sheet to one portrait using the playbook's normal
-                // GUI texture path. Bleed two units past the edge to hide the seam.
-                Rect art = PortraitArea(card);
-                float half = art.width+4;
-                float height = 2*half*modeArt.height/modeArt.width;
-                GUI.BeginGroup(art);
-                GUI.DrawTexture(new Rect(replay ? -half-2 : -2,0,2*half,height),modeArt);
+                bool rightHalf = option == MenuOption.LiveIt || option == MenuOption.Settings;
+                GUI.BeginGroup(card);
+                GUI.DrawTexture(new Rect(rightHalf ? -card.width : 0,0,2*card.width,card.height),sheet);
                 GUI.EndGroup();
             }
-            float x = card.x+22;
-            string tag = replay ? "QB REPLAY" : game.CanResume ? "RESUME DRIVE" : "80-YARD DRIVE";
-            Box(new Rect(x,card.y+239,140,27),tag,14,tint,Navy);
-            Heading(new Rect(x-2,card.y+260,card.width-30,80),replay ? "LIVE IT" : "PLAY NOW",
-                60,Color.white,TextAnchor.MiddleLeft);
-            string detail = replay ? "Relive real plays as the QB." :
-                game.CanResume ? Situation() : "Call the play and lead the drive.";
-            LeftLabel(new Rect(x,card.y+344,card.width-32,40),detail,16,Color.white);
-            Chevron(new Vector2(card.xMax-23,card.y+305),1,tint);
-            Fill(new Rect(card.x,card.yMax-5,card.width,5),tint);
+
+            float w = card.width, x = card.x+w*.055f;
+            float y = card.yMax-w*.46f;
+            Fill(new Rect(card.x,y,w,card.yMax-y),new Color32(7,14,28,174));
+            Box(new Rect(x,y-w*.05f,w*.58f,w*.10f),tag,Mathf.RoundToInt(w*.055f),tint,Navy);
+            Heading(new Rect(x,y+w*.055f,w*.88f,w*.23f),title,
+                Mathf.RoundToInt(w*.18f),Color.white,TextAnchor.MiddleLeft);
+            if (option != MenuOption.Settings)
+                Chevron(new Vector2(card.xMax-w*.05f,y+w*.17f),1,tint);
+            bool wrap = font.wordWrap;
+            font.wordWrap = true;
+            LeftLabel(new Rect(x-3,y+w*.245f,w*.89f+6,w*.20f),detail,
+                Mathf.Max(11,Mathf.RoundToInt(w*.062f)),Color.white);
+            font.wordWrap = wrap;
+            Fill(new Rect(card.x,card.yMax-4,w,4),tint);
         }
 
         void LeftLabel(Rect area, string text, int size, Color ink)
@@ -189,6 +207,7 @@ namespace Quarterback
         void OnDestroy()
         {
             if (modeArt != null) Destroy(modeArt);
+            if (teamAndSettings != null) Destroy(teamAndSettings);
             foreach (var diagram in diagrams)
                 if (diagram.image != null) Destroy(diagram.image);
         }
@@ -260,9 +279,19 @@ namespace Quarterback
 
         void PlayCards()
         {
-            BackToMenu();
-            Heading(new Rect(144,0,208,50),"CALL A PLAY",32,Color.white,TextAnchor.MiddleLeft);
-            Label(new Rect(width-340,4,330,44),Situation(),20,Accent);
+            if (game.Match == null) BackToMenu();
+            else Box(HomeButton,"QUIT GAME",15,Panel,Muted);
+            if (game.Match == null)
+            {
+                Heading(new Rect(144,0,208,50),"CALL A PLAY",32,Color.white,TextAnchor.MiddleLeft);
+                Label(new Rect(width-340,4,330,44),Situation(),20,Accent);
+            }
+            else
+            {
+                Label(new Rect(125,4,190,44),MatchScore(),16,Color.white);
+                if (game.CanKick) Box(KickButton,"KICK  +3",17,Accent,Navy);
+                Label(new Rect(width-250,4,248,44),Situation(),16,Accent);
+            }
             for (int i = 0; i < PlayPicker.Columns; i++)
             {
                 Rect column = Card(i);
@@ -350,6 +379,12 @@ namespace Quarterback
 
         void Scoreboard()
         {
+            if (game.Match != null)
+            {
+                if (game.State == Phase.Result) { MatchSummary(); return; }
+                Box(new Rect(Mid-140,32,280,48),MatchScore(),21,Navy,Color.white);
+                if (game.BetweenDrives) { DriveRecap(); return; }
+            }
             var s = game.Drive;
             bool win = s.Last == Outcome.Touchdown;
             string reason = win ? "TOUCHDOWN" : s.Last == Outcome.Interception ? "INTERCEPTION" :
@@ -400,6 +435,8 @@ namespace Quarterback
                 Fill(new Rect(p.x-20,p.y-20,40,40),target == i ? Color.white : Navy);
                 Box(new Rect(p.x-17,p.y-17,34,34),Numbers[i],24,colors[i],Navy);
             }
+            if (game.Match != null)
+                Box(new Rect(Mid-114,114,228,32),MatchScore(),17,Navy,Color.white);
             LookControls();
             if (!motion) Box(Hand,right ? "RIGHT" : "LEFT",17,Panel,Accent);
             if (ready)
@@ -428,6 +465,12 @@ namespace Quarterback
                     Rounded(r,i == target ? Color.white : Navy,14);
                     Rect face = new Rect(r.x+4,r.y+4,r.width-8,r.height-10);
                     Rounded(face,enabled ? tint : Panel,11);
+                    if (game.Match != null)
+                    {
+                        face.height -= 22;
+                        string name = game.Match.Home.Offense[i].Substring(3);
+                        FitTitle(new Rect(face.x,face.yMax-4,face.width,23),name,16,enabled ? Navy : Muted);
+                    }
                     Heading(face,Numbers[i],50,enabled ? Navy : Muted);
                 }
         }
@@ -444,7 +487,7 @@ namespace Quarterback
             var previous = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(new Vector3(safe.xMin,Screen.height-safe.yMax,0),Quaternion.identity,new Vector3(scale,scale,1));
             Rect screen = new Rect(-safe.xMin/scale,(safe.yMax-Screen.height)/scale,Screen.width/scale,Screen.height/scale);
-            if (game.State == Phase.Menu || game.State == Phase.Playbook ||
+            if (game.State == Phase.Menu || game.State == Phase.Teams || game.State == Phase.Playbook ||
                 (game.State == Phase.LiveIt && clip == null)) Fill(screen,Navy);
             else if (game.State == Phase.Result || game.State == Phase.Resolution)
                 Fill(screen,new Color(.02f,.04f,.09f,.72f));
@@ -452,6 +495,7 @@ namespace Quarterback
             if (game.State == Phase.Menu) MainMenu();
             else if (game.State == Phase.LiveIt) ReplayHud();
             else if (OnField) Hud();
+            else if (game.State == Phase.Teams) TeamSelect();
             else if (game.State == Phase.Playbook) PlayCards();
             else Scoreboard();
             GUI.matrix = previous;

@@ -10,6 +10,106 @@ namespace Quarterback
             if (!ok) throw new Exception(name);
         }
 
+        static void Matches()
+        {
+            var codes = new System.Collections.Generic.HashSet<string>();
+            var players = new System.Collections.Generic.HashSet<string>();
+            Check(Team.All.Length == 32,"league size");
+            foreach (Team team in Team.All)
+            {
+                Check(codes.Add(team.Code) && team.Name.Length > 0,"team identity");
+                foreach (string color in new[]{team.Primary,team.Trim})
+                    Check(color.Length == 6 && Convert.ToInt32(color,16) >= 0,"team palette");
+                Check(team.Offense.Length == 5 && team.Defense.Length == 5,"lineup size");
+                foreach (string name in team.Offense)
+                    Check((name.StartsWith("WR ") || name.StartsWith("TE ")) && players.Add(name),"receiver "+name);
+                foreach (string name in team.Defense)
+                    Check((name.StartsWith("CB ") || name.StartsWith("S ")) && players.Add(name),"defender "+name);
+            }
+            int[] odds = new int[4];
+            for (int i=0; i<100; i++) odds[(int)Match.Simulate(i)]++;
+            Check(odds[0]==50 && odds[1]==30 && odds[2]==15 && odds[3]==5,"opponent distribution");
+
+            Team home = Team.All[21], away = Team.All[3];
+            var game = new Game(123);
+            game.PlayNow();
+            Series quick = game.Drive;
+            game.Home();
+            game.ChooseTeams();
+            game.StartMatch(home,away);
+            Check(game.Match.Remaining == 300 && game.Drive != quick,"new match");
+            game.Drive.Resolve(Outcome.Tackle,69.99f);
+            for (int i=0; i<3; i++) game.Drive.Resolve(Outcome.Drop);
+            game.Kick();
+            Check(!game.CanKick && game.Match.Score == 0 && game.State == Phase.Playbook,"outside range");
+            game.Home();
+            Check(game.Drive == quick && game.Match == null,"restore quick drive");
+
+            game.ChooseTeams();
+            game.StartMatch(home,away);
+            game.Drive.Resolve(Outcome.Tackle,70);
+            for (int i=0; i<3; i++)
+            {
+                Check(!game.CanKick,"early down");
+                game.Drive.Resolve(Outcome.Drop);
+            }
+            Check(game.CanKick,"inclusive kick range");
+            game.Kick();
+            game.Kick();
+            Check(game.Match.Score == 3 && game.BetweenDrives && game.Match.Drives == 1,"single automatic kick");
+            game.TickMatch(300);
+            Check(game.State == Phase.Result && game.Match.Plays == 4 && game.Match.Yards == 50,"no double count at final");
+            game.StartMatch(home,away);
+            Check(game.Match.Score == 0 && game.Match.Remaining == 300,"rematch");
+            game.Drive.Resolve(Outcome.Tackle,33);
+            game.Select(1);
+            game.Snap();
+            game.TickMatch(299.9);
+            Check(game.State == Phase.Live,"time remains");
+            game.TickMatch(1);
+            game.Advance(10);
+            Check(game.State == Phase.Result && game.Match.Result == "TIE" && game.Match.Yards == 13,"hard stop and partial drive");
+            game.Home();
+            Check(game.Drive == quick,"preserve quick across rematch");
+
+            bool intercepted = false;
+            for (int seed=0; seed<300 && !intercepted; seed++)
+            {
+                game = new Game(seed);
+                game.ChooseTeams();
+                game.StartMatch(home,away);
+                for (int down=1; down<=4; down++)
+                {
+                    game.Select(0);
+                    game.Snap();
+                    game.Advance(6);
+                    if (down < 4) game.Continue();
+                }
+                Match m = game.Match;
+                Check(game.BetweenDrives && m.Sacks == 4 && m.Drives == 1,"downs trigger one reply");
+                Check(m.AwayScore == (m.LastReply == Reply.Touchdown ? 7 : m.LastReply == Reply.FieldGoal ? 3 : 0),"reply score");
+                intercepted = m.LastReply == Reply.Interception;
+                game.Continue();
+                Check(game.Drive.Down == 1 && game.Drive.Spot == m.NextSpot &&
+                    (intercepted ? m.AwayPicks == 1 && m.NextSpot >= 1 && m.NextSpot <= 80 : m.NextSpot == 20),"next possession");
+            }
+            Check(intercepted,"simulated takeaway");
+
+            game = new Game(4);
+            game.ChooseTeams();
+            game.StartMatch(home,away);
+            game.Drive.Resolve(Outcome.Tackle,99);
+            game.Select(1);
+            game.Snap();
+            game.Throw.Press(0,1,0,true);
+            game.Advance(10);
+            Check(game.Match.Score == 7 && game.Match.Touchdowns == 1 && game.BetweenDrives,"automatic seven");
+            game.Continue();
+            game.TickMatch(300);
+            Check(game.Match.Plays == 2 && game.Match.Yards == 80 && game.Match.Drives == 1,"aggregate across possessions");
+            Check(game.Match.Result == (game.Match.AwayScore == 7 ? "TIE" : "VICTORY"),"winner");
+        }
+
         static void Rules()
         {
             var corner = new Vector2(Game.Side - .01f, 99.98f);
@@ -584,6 +684,7 @@ namespace Quarterback
         public static void Run()
         {
             Rules();
+            Matches();
             Picker();
             MovementChecks();
             Lead();
