@@ -8,6 +8,20 @@ namespace Quarterback
     public sealed class ReplayClip
     {
         public string gameId, playId, title, context, iconicDescription;
+        public string Situation
+        {
+            get
+            {
+                if (context.StartsWith("Super Bowl",StringComparison.Ordinal)) return "SUPER BOWL";
+                if (context.StartsWith("AFC Championship",StringComparison.Ordinal) ||
+                    context.StartsWith("NFC Championship",StringComparison.Ordinal)) return "CONF. FINALS";
+                if (context.StartsWith("Divisional",StringComparison.Ordinal)) return "DIVISIONAL";
+                if (context.StartsWith("Wild Card",StringComparison.Ordinal)) return "WILD CARD";
+                if (context.StartsWith("Regular Season",StringComparison.Ordinal)) return "REGULAR";
+                return "OTHER";
+            }
+        }
+
         public string offenseCode, defenseCode;
         public bool offenseAway;
         public Team Offense => Array.Find(Team.All, team => team.Code == offenseCode);

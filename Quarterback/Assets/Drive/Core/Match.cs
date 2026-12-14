@@ -50,6 +50,7 @@ namespace Quarterback
             else if (drive.Last == Outcome.Touchdown) Touchdowns++;
             else if (drive.Last == Outcome.Interception) Picks++;
 
+            if (Remaining == 0) return; // No time for an opposing possession.
             LastReply = Simulate(random.Next(100));
             NextSpot = 20;
             switch (LastReply)
