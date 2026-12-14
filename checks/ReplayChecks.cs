@@ -20,6 +20,7 @@ static class ReplayChecks
             var c = JsonSerializer.Deserialize<ReplayClip>(File.ReadAllText(file),
                 new JsonSerializerOptions { IncludeFields = true });
             Require(c.Valid(),file);
+            Require(c.Situation != "OTHER","unclassified replay " + file);
             Require(c.Offense != null && c.Defense != null && c.Offense != c.Defense, "teams " + file);
             string Code(Team team) => team.Code == "LAR" ? "LA" : team.Code;
             string matchup = c.offenseAway ? $"{Code(c.Offense)} at {Code(c.Defense)}" :

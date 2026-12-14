@@ -42,6 +42,7 @@ namespace Quarterback
         Rect safe;
         float scale, width;
         const float H = 540;
+        const float EyeHeight = 1.94f; // Field units are yards. Approximate standing eye level of 1.77 m.
         float Mid => width / 2;
         bool right, motion, calibrate;
         AttitudeSensor sensor;
@@ -150,7 +151,7 @@ namespace Quarterback
             if (!view.TryGetComponent<Skybox>(out var sky)) sky = view.gameObject.AddComponent<Skybox>();
             sky.material = new Material(Resources.Load<Shader>("Daylight"));
             view.backgroundColor = new Color(.42f,.74f,.91f);
-            view.fieldOfView = 68;
+
             view.nearClipPlane = .08f;
             view.farClipPlane = 180;
             field = new Field();
@@ -316,6 +317,9 @@ namespace Quarterback
                 scroll.Tick(Time.unscaledDeltaTime);
                 if (mouse != null) scroll.Scroll(-mouse.scroll.ReadValue().y*.65f);
             }
+            // Lock the horizontal view across landscape screens. Unity takes vertical degrees.
+            float horizontal = clip != null ? 85f : 95f;
+            view.fieldOfView = Camera.HorizontalToVerticalFieldOfView(horizontal,view.aspect);
             if (game.State == Phase.LiveIt) { ReplayUpdate(); return; }
             if (OnField)
             {
@@ -369,7 +373,7 @@ namespace Quarterback
                 {
                     if (!Card(slot).Contains(p)) continue;
                     game.Select(PlayPicker.PlayAt(slot));
-                    transform.position = Field.World(game.QB,2.15f);
+                    transform.position = Field.World(game.QB,EyeHeight);
                     ResetView();
                     field.Align(game);
                     break;

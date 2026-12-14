@@ -87,10 +87,34 @@ namespace Quarterback
             game.TickMatch(299.9);
             Check(game.State == Phase.Live,"time remains");
             game.TickMatch(1);
+            Check(game.State == Phase.Live && game.Match.Remaining == 0,"finish the snap at zero");
             game.Advance(10);
-            Check(game.State == Phase.Result && game.Match.Result == "TIE" && game.Match.Yards == 13,"hard stop and partial drive");
+            game.TickMatch(1);
+            Check(game.Match.Plays == 2 && game.Match.Sacks == 1,"count final sack once");
+            Check(game.State == Phase.Result && game.Match.Result == "TIE" && game.Match.Yards == 13,"final partial drive");
             game.Home();
             Check(game.Drive == quick,"preserve quick across rematch");
+
+            game.ChooseTeams();
+            game.StartMatch(home,away);
+            game.Select(1);
+            game.TickMatch(300);
+            game.Snap();
+            Check(game.State == Phase.Result && game.Match.Plays == 0,"no snap after zero");
+
+            game = new Game(4);
+            game.ChooseTeams();
+            game.StartMatch(home,away);
+            game.Drive.Resolve(Outcome.Tackle,99);
+            game.Select(1);
+            game.Snap();
+            game.Throw.Press(0,1,0,true);
+            game.Advance(.4);
+            Check(game.State == Phase.Flight,"pass in flight");
+            game.TickMatch(300);
+            game.Advance(10);
+            Check(game.State == Phase.Result && game.Match.Score == 7 && game.Match.Plays == 2 &&
+                game.Match.AwayScore == 0 && game.Match.AwayPicks == 0,"final touchdown without reply");
 
             bool intercepted = false;
             for (int seed=0; seed<300 && !intercepted; seed++)

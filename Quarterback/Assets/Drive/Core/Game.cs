@@ -75,7 +75,8 @@ namespace Quarterback
         {
             if (Match == null || State == Phase.Result || seconds <= 0) return;
             Match.Tick(seconds);
-            if (Match.Remaining > 0) return;
+            if (Match.Remaining > 0 || State == Phase.Live || State == Phase.Flight || State == Phase.Run)
+                return;
             if (!BetweenDrives) Match.Record(Drive);
             State = Phase.Result;
         }
@@ -175,6 +176,12 @@ namespace Quarterback
         {
             Drive.Resolve(outcome, spot, landing.Y);
             if (Drive.Over) Match?.EndDrive(Drive,false,random);
+            if (Match?.Remaining == 0)
+            {
+                if (!Drive.Over) Match.Record(Drive);
+                State = Phase.Result;
+                return;
+            }
             State = Phase.Resolution;
         }
 

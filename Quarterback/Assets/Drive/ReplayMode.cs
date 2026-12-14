@@ -6,10 +6,29 @@ namespace Quarterback
 {
     public sealed partial class DriveController
     {
-        readonly List<ReplayClip> library = new();
+        readonly List<ReplayClip> allClips = new(), library = new();
+        static readonly string[] situations = { "ALL", "SUPER BOWL", "CONF. FINALS", "DIVISIONAL", "WILD CARD", "REGULAR" };
+        int situation;
+
+        Rect SituationTab(int i)
+        {
+            float step = (width-38)/situations.Length;
+            return new Rect(22+i*step,59,step-6,46);
+        }
+
+        void FilterLibrary(int index)
+        {
+            situation = index;
+            replayScroll.Cancel();
+            replayScroll.Scroll(-replayScroll.Offset);
+            library.Clear();
+            foreach (var item in allClips)
+                if (index == 0 || item.Situation == situations[index]) library.Add(item);
+            replayScroll.SetContentHeight(library.Count*RowPitch);
+        }
         ReplayClip clip;
         bool playing;
-        const float LibraryTop = 64, RowPitch = 119;
+        const float LibraryTop = 117, RowPitch = 119;
         readonly VerticalScroll replayScroll = new VerticalScroll(LibraryTop,H-LibraryTop);
         int scrubId = -1;
         float elapsed, speed = 1;
@@ -20,9 +39,7 @@ namespace Quarterback
         void OpenLibrary()
         {
             game.LiveIt();
-            replayScroll.Cancel();
-            replayScroll.Scroll(-replayScroll.Offset);
-            if (library.Count != 0) return;
+            if (allClips.Count != 0) { FilterLibrary(0); return; }
             foreach (var asset in Resources.LoadAll<TextAsset>("Replays"))
             {
                 try
@@ -33,14 +50,14 @@ namespace Quarterback
                         Debug.LogWarning("Invalid replay " + asset.name);
                         continue;
                     }
-                    if (library.Exists(c => c.gameId == item.gameId && c.playId == item.playId))
+                    if (allClips.Exists(c => c.gameId == item.gameId && c.playId == item.playId))
                         Debug.LogWarning("Duplicate replay " + asset.name);
-                    else library.Add(item);
+                    else allClips.Add(item);
                 }
                 catch (ArgumentException) { Debug.LogWarning("Unreadable replay " + asset.name); }
             }
-            library.Sort((a,b) => string.CompareOrdinal(a.title,b.title));
-            replayScroll.SetContentHeight(library.Count*RowPitch);
+            allClips.Sort((a,b) => string.CompareOrdinal(a.title,b.title));
+            FilterLibrary(0);
         }
 
         void ReplayInput(int id, Vector2 p, double timestamp, bool down, bool up, bool canceled)
@@ -51,6 +68,12 @@ namespace Quarterback
                 {
                     replayScroll.Cancel();
                     game.Home();
+                    return;
+                }
+                if (down && p.y < LibraryTop)
+                {
+                    for (int i=0; i<situations.Length; i++)
+                        if (SituationTab(i).Contains(p)) { FilterLibrary(i); break; }
                     return;
                 }
                 if (!replayScroll.Pointer(id,p.x,p.y,timestamp,down,up,canceled)) return;
@@ -110,7 +133,7 @@ namespace Quarterback
                 elapsed = Mathf.Min(clip.Duration,elapsed+Time.unscaledDeltaTime*speed);
                 if (elapsed >= clip.Duration) playing = false;
             }
-            transform.position = Field.World(clip.At(0,elapsed),2.03f);
+            transform.position = Field.World(clip.At(0,elapsed),EyeHeight);
             field.Replay(clip,elapsed);
         }
 
@@ -120,7 +143,13 @@ namespace Quarterback
             {
                 BackToMenu();
                 Heading(new Rect(144,0,210,50),"LIVE IT",32,Ice,TextAnchor.MiddleLeft);
-                Label(new Rect(width-204,5,192,44),library.Count+" REAL PLAYS",16,Muted);
+                Label(new Rect(width-204,5,192,44),library.Count+" PLAYS",16,Muted);
+                for (int i=0; i<situations.Length; i++)
+                {
+                    bool active = i == situation;
+                    Box(SituationTab(i),situations[i],width < 800 ? 13 : 16,
+                        active ? Ice : Panel,active ? Navy : Color.white);
+                }
                 GUI.BeginGroup(new Rect(0,LibraryTop,width,replayScroll.Height));
                 int first = Mathf.FloorToInt(replayScroll.Offset/RowPitch);
                 for (int i=first; i<library.Count; i++)
