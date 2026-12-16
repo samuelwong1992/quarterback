@@ -109,7 +109,7 @@ namespace Quarterback
             DrawMode(MenuOption.QuickPlay,modeArt,Accent,"QUICK PLAY",
                 game.CanResume ? "RESUME DRIVE" : "80-YARD DRIVE",
                 game.CanResume ? Situation() : "Call the play and lead the drive.");
-            DrawMode(MenuOption.LiveIt,modeArt,Ice,"LIVE IT","QB REPLAY","Relive real plays as the QB.");
+            DrawMode(MenuOption.LiveIt,modeArt,Ice,"LIVE IT","REPLAY","Replay as a QB, WR or RB.");
             DrawMode(MenuOption.PlayGame,teamArt,new Color32(255,164,79,255),
                 "PLAY GAME","TEAM PLAY","Lead your team to victory.");
         }

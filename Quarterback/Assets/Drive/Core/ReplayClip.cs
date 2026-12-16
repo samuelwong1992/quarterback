@@ -32,6 +32,26 @@ namespace Quarterback
         public float[] times, xy;
         public float Duration => times[times.Length-1];
 
+        // Clips store eligible players without roster positions. Use snap alignment
+        // for labels only, keeping all five available even in unusual formations.
+        public (int player, string label)[] Perspectives()
+        {
+            var views = new (int player, string label)[6];
+            views[0] = (0,"QB");
+            int[] eligible = { 1,2,3,4,5 };
+            Array.Sort(eligible,(a,b) => At(a,0).X.CompareTo(At(b,0).X));
+            float line = 0;
+            for (int p=6; p<=10; p++) line += At(p,0).Y/5;
+            int backs = 0, receivers = 0;
+            for (int i=0; i<eligible.Length; i++)
+            {
+                int p = eligible[i];
+                string role = At(p,0).Y < line-2 ? "RB " + (++backs) : "WR " + (++receivers);
+                views[i+1] = (p,role);
+            }
+            return views;
+        }
+
         public bool Valid()
         {
             if (string.IsNullOrEmpty(title) || string.IsNullOrEmpty(context) ||
