@@ -20,6 +20,17 @@ static class ReplayChecks
             var c = JsonSerializer.Deserialize<ReplayClip>(File.ReadAllText(file),
                 new JsonSerializerOptions { IncludeFields = true });
             Require(c.Valid(),file);
+            var views = c.Perspectives();
+            Require(views.Length == 6 && views[0] == (0,"QB"),"default replay view");
+            var selected = new bool[6];
+            foreach (var view in views)
+            {
+                Require(!selected[view.player],"duplicate replay view");
+                selected[view.player] = true;
+            }
+            for (int i=2; i<views.Length; i++)
+                Require(c.At(views[i-1].player,0).X <= c.At(views[i].player,0).X,"snap order");
+            Require(c.target < views.Length && selected[c.target],"missing target view " + file);
             Require(c.Situation != "OTHER","unclassified replay " + file);
             Require(c.Offense != null && c.Defense != null && c.Offense != c.Defense, "teams " + file);
             string Code(Team team) => team.Code == "LAR" ? "LA" : team.Code;

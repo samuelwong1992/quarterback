@@ -27,6 +27,13 @@ namespace Quarterback
             replayScroll.SetContentHeight(library.Count*RowPitch);
         }
         ReplayClip clip;
+        (int player, string label)[] perspectives;
+        int viewer;
+        Rect PerspectiveButton(int i)
+        {
+            float step = Mathf.Min(116,(width-24)/6);
+            return new Rect(Mid+(i-3)*step+3,68,step-6,46);
+        }
         bool playing;
         const float LibraryTop = 117, RowPitch = 119;
         readonly VerticalScroll replayScroll = new VerticalScroll(LibraryTop,H-LibraryTop);
@@ -81,6 +88,8 @@ namespace Quarterback
                 int index = Mathf.FloorToInt((p.y+replayScroll.Offset)/RowPitch);
                 if (index < 0 || index >= library.Count || !Row(index).Contains(p)) return;
                 clip = library[index];
+                perspectives = clip.Perspectives();
+                viewer = 0;
                 field.SetUniforms(clip.Offense, clip.Defense, clip.offenseAway);
                 field.ReplayActive(true);
                 elapsed = 0;
@@ -91,6 +100,12 @@ namespace Quarterback
             }
             if (down)
             {
+                for (int i=0; i<perspectives.Length; i++)
+                {
+                    if (!PerspectiveButton(i).Contains(p)) continue;
+                    viewer = perspectives[i].player;
+                    return;
+                }
                 if (Transport(3).Contains(p))
                 {
                     playing = false;
@@ -133,8 +148,8 @@ namespace Quarterback
                 elapsed = Mathf.Min(clip.Duration,elapsed+Time.unscaledDeltaTime*speed);
                 if (elapsed >= clip.Duration) playing = false;
             }
-            transform.position = Field.World(clip.At(0,elapsed),EyeHeight);
-            field.Replay(clip,elapsed);
+            transform.position = Field.World(clip.At(viewer,elapsed),EyeHeight);
+            field.Replay(clip,elapsed,viewer);
         }
 
         void ReplayHud()
@@ -180,6 +195,20 @@ namespace Quarterback
             }
             LookControls();
             Box(new Rect(148,8,width-296,52),clip.title,17,Navy,Color.white);
+            for (int i=0; i<perspectives.Length; i++)
+            {
+                var view = perspectives[i];
+                bool active = view.player == viewer;
+                Rect button = PerspectiveButton(i);
+                Color ink = active ? Navy : Color.white;
+                Fill(button,active ? Ice : Panel);
+                if (view.player == clip.target)
+                {
+                    Label(new Rect(button.x,button.y+23,button.width,20),"TARGET",12,active ? Navy : Ice);
+                    button.height = 26;
+                }
+                Label(button,view.label,17,ink);
+            }
             var bar = Timeline;
             Fill(bar,Navy);
             Fill(new Rect(bar.x,bar.y+40,bar.width,4),Muted);

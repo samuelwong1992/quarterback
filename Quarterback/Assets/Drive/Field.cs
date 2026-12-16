@@ -337,7 +337,7 @@ namespace Quarterback
             if (target >= 0) halo.position = World(game.Receivers[target],.045f);
         }
 
-        // The camera represents slot 0. Map the remaining 21 actors to the shared rigs.
+        // Map non-QB tracks to the shared rigs. The QB borrows the viewer’s rig.
         static int ReplaySlot(int p) => p <= 6 ? p-1 : p <= 10 ? p+6 : p <= 17 ? p-5 : p-1;
         static bool ReplayLineman(int p) => p >= 6 && p <= 14;
 
@@ -358,11 +358,12 @@ namespace Quarterback
             ball.gameObject.SetActive(false);
         }
 
-        public void Replay(ReplayClip clip, float time)
+        public void Replay(ReplayClip clip, float time, int viewer)
         {
-            for (int p=1; p<22; p++)
+            for (int p=0; p<22; p++)
             {
-                int i = ReplaySlot(p);
+                if (p == viewer) continue;
+                int i = ReplaySlot(p == 0 ? viewer : p);
                 V v = (clip.At(p,time+.07f)-clip.At(p,time-.07f))/.14f;
                 bool line = ReplayLineman(p);
                 players[i].position = World(clip.At(p,time));
@@ -372,12 +373,22 @@ namespace Quarterback
                     ReplayBlock(clip,p,time,forward);
                     continue;
                 }
-                players[i].rotation = Quaternion.LookRotation(v.LengthSquared()<.25f ? forward : World(v));
+                players[i].rotation = Quaternion.LookRotation(p == 0 || v.LengthSquared()<.25f ? forward : World(v));
                 PosePlayer(i,time*16+i,Mathf.Clamp01(v.Length()/7.6f),p==clip.target,
                     time-clip.caught,World(clip.At(0,clip.release))-players[i].position);
             }
-            ball.gameObject.SetActive(time>=clip.release);
-            if (time < clip.release) return;
+            bool firstPersonCatch = viewer == clip.target;
+            bool visible = time < clip.release ? viewer != 0 : !firstPersonCatch || time < clip.caught;
+            ball.gameObject.SetActive(visible);
+            if (!visible) return;
+            if (time < clip.release)
+            {
+                float windup = Mathf.SmoothStep(0,1,1+(time-clip.release)/.25f);
+                ball.position = World(clip.At(0,time),Mathf.Lerp(1.35f,2.1f,windup))
+                    + new Vector3(Mathf.Lerp(.15f,.32f,windup),0,.45f);
+                ball.rotation = Quaternion.identity;
+                return;
+            }
             if (time >= clip.caught)
             {
                 Carry(ReplaySlot(clip.target));
@@ -389,7 +400,7 @@ namespace Quarterback
             Vector3 end = World(clip.At(clip.target,clip.caught),1.4f);
             float rise = 5.36f*duration*duration;
             ball.position = Vector3.Lerp(start,end,u)+Vector3.up*(rise*u*(1-u));
-            GuideCatch(time-clip.caught);
+            if (!firstPersonCatch) GuideCatch(time-clip.caught);
             ball.rotation = Quaternion.LookRotation(end-start+Vector3.up*(rise*(1-2*u))) *
                             Quaternion.Euler(0,0,time*920);
         }
