@@ -1,4 +1,4 @@
-Game,Score,Schedule and date,Completions,Local plays,Local coverage,Bundled plays,Timing
+Game,Score,Schedule and date,Completions,App plays,App coverage,Git fallback plays,Timing
 2023_22_SF_KC,SF 22  -  25 KC,Super Bowl LVIII / 2024-02-11,58,52,89.7%,52,Event tags
 2022_22_KC_PHI,KC 38  -  35 PHI,Super Bowl LVII / 2023-02-12,48,37,77.1%,37,Event tags
 2020_21_KC_TB,KC 9  -  31 TB,Super Bowl LV / 2021-02-07,47,42,89.4%,0,Event tags

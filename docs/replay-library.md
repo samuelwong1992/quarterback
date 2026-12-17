@@ -4,19 +4,23 @@ Choose Super Bowls, Conference Championships, Playoff Classics or Regular Season
 
 The [game manifest](../tools/replay_games.csv) covers the original 30 games, six additions, 12 reserves, 15 more games for quarterback variety, seven conference championships and six Super Bowls. The seven low-coverage games are excluded. The [coverage table](replay-library.csv) compares actual imports with completed passes in nflverse. A play appears once even when both feeds cover it.
 
-| Category | Local games | Local plays | Bundled games | Bundled plays |
-|---|---:|---:|---:|---:|
-| Super Bowls | 6 | 246 | 2 | 89 |
-| Conference Championships | 7 | 262 | 4 | 142 |
-| Playoff Classics | 16 | 729 | 14 | 621 |
-| Regular Season | 47 | 2,121 | 39 | 1,705 |
-| Total | 76 | 3,358 | 59 | 2,557 |
+| Category | Games | Plays |
+|---|---:|---:|
+| Super Bowls | 6 | 246 |
+| Conference Championships | 7 | 262 |
+| Playoff Classics | 16 | 729 |
+| Regular Season | 47 | 2,121 |
+| Total | 76 | 3,358 |
+
+## iPhone export
+
+With iOS active, choose **Quarterback → Export iOS**. Open `Quarterback/Builds/iOS/Unity-iPhone.xcodeproj`. All games are included offline. Every iOS export reads the same project-level `Quarterback/ReplayLibrary` folder as the Editor. Unity checks the catalog before packaging and the export command checks the resulting Xcode project. A missing source library stops the export with an error. Each game loads on demand.
+
+The Git repository contains a subset of the tracking packs as fallback resources. These are not a separate iPhone build. The full library lives outside Git and needs to be rebuilt or restored when moving to a new machine.
 
 ## Data boundaries
 
-The local research library includes [StatsBomb](https://github.com/statsbomb/amf-open-data) tracking. Keep it out of Git and builds. The [public data agreement](https://github.com/statsbomb/amf-open-data/blob/main/LICENSE.pdf) restricts redistribution and commercial use. The bundled library uses the [tracking archive](https://archive.org/details/american-football-player-tracking-data), [NFL sample](https://github.com/nfl-football-ops/Big-Data-Bowl) and previous project clips. Confirm rights before external release. A free download does not establish commercial rights.
-
-The Editor checks the project-level ReplayLibrary folder. A player can read a separately supplied library from Application.persistentDataPath/ReplayLibrary. Without a local index, the browser loads the bundled index. Each game is loaded on demand.
+The app includes [StatsBomb](https://github.com/hudl/amf-open-data) tracking for private analysis. Keep the app and Xcode export private. The [public data agreement](https://github.com/hudl/amf-open-data/blob/main/LICENSE.pdf) restricts redistribution and commercial use. Other sources include the [tracking archive](https://archive.org/details/american-football-player-tracking-data), [NFL sample](https://github.com/nfl-football-ops/Big-Data-Bowl) and previous project clips.
 
 ## Tracking choices
 

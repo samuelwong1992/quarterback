@@ -69,6 +69,16 @@ namespace Quarterback
 
         const string PadSideKey = "RightPad";
         Rect HomeButton => new Rect(12,5,112,44);
+        bool showingCredits;
+        Rect CreditsButton
+        {
+            get
+            {
+                Rect card = ModeCard(MenuOption.PlayGame);
+                return new Rect(card.xMax-204,card.y-70,204,44);
+            }
+        }
+        Rect CreditLink(int index) => new Rect(Mid-263+index*272,328,254,50);
         enum MenuOption { QuickPlay, LiveIt, PlayGame }
 
         Rect ModeCard(MenuOption option)
@@ -342,6 +352,16 @@ namespace Quarterback
             {
                 if (shown != game.State) return;
                 if (shown == Phase.LiveIt) ReplayInput(id,p,timestamp,down,up,canceled);
+                else if (showingCredits)
+                {
+                    if (!down) return;
+                    if (HomeButton.Contains(p)) showingCredits = false;
+                    else if (CreditLink(0).Contains(p))
+                        Application.OpenURL("https://github.com/hudl/amf-open-data");
+                    else if (CreditLink(1).Contains(p))
+                        Application.OpenURL("https://github.com/hudl/amf-open-data/blob/main/LICENSE.pdf");
+                }
+                else if (down && CreditsButton.Contains(p)) showingCredits = true;
                 else if (down && ModeCard(MenuOption.PlayGame).Contains(p)) game.ChooseTeams();
                 else if (down && ModeCard(MenuOption.LiveIt).Contains(p)) OpenLibrary();
                 else if (down && ModeCard(MenuOption.QuickPlay).Contains(p))

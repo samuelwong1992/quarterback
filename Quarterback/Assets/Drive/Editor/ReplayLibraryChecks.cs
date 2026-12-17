@@ -13,7 +13,7 @@ namespace Quarterback
             if (File.Exists(Path.Combine(local,"index.json"))) Check(local);
         }
 
-        static void Check(string root)
+        internal static void Check(string root)
         {
             string Read(string name) => DriveController.LoadGameData(root,name);
             var catalog = JsonUtility.FromJson<ReplayLibrary>(Read("index"));

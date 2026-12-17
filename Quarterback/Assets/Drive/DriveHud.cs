@@ -11,7 +11,7 @@ namespace Quarterback
         readonly Color[] colors = new Color[5];
         static readonly Color Ice = new Color32(103,207,255,255);
         GUIStyle font, display;
-        Texture2D modeArt, teamArt;
+        Texture2D modeArt, teamArt, statsBombLogo;
 
         void LoadModeArt()
         {
@@ -99,12 +99,19 @@ namespace Quarterback
 
         void MainMenu()
         {
+            if (showingCredits)
+            {
+                Acknowledgements();
+                return;
+            }
             Rect first = ModeCard(MenuOption.QuickPlay);
             float left = first.x, y = first.y-48;
             for (int i=0; i<3; i++)
                 Segment(new Vector2(left+4+i*11,y+17),new Vector2(left+15+i*11,y-17),Accent,7);
             Heading(new Rect(left+49,y-31,300,62),"QUARTERBACK",44,Color.white,TextAnchor.MiddleLeft);
-            Label(new Rect(width-left-168,y-25,168,50),"SELECT MODE",17,Muted);
+            Rect credits = CreditsButton;
+            Rounded(credits,Panel,12);
+            Label(credits,"Acknowledgements",16,Ice);
 
             DrawMode(MenuOption.QuickPlay,modeArt,Accent,"QUICK PLAY",
                 game.CanResume ? "RESUME DRIVE" : "80-YARD DRIVE",
@@ -112,6 +119,24 @@ namespace Quarterback
             DrawMode(MenuOption.LiveIt,modeArt,Ice,"LIVE IT","REPLAY","Replay as a QB, WR or RB.");
             DrawMode(MenuOption.PlayGame,teamArt,new Color32(255,164,79,255),
                 "PLAY GAME","TEAM PLAY","Lead your team to victory.");
+        }
+
+        void Acknowledgements()
+        {
+            BackToMenu();
+            Heading(new Rect(Mid-200,4,400,48),"ACKNOWLEDGEMENTS",30,Color.white);
+            Rounded(new Rect(Mid-299,84,598,324),Panel,16);
+            Rounded(new Rect(Mid-165,113,330,84),Color.white,10);
+            if (statsBombLogo == null) statsBombLogo = Resources.Load<Texture2D>("StatsBomb");
+            if (statsBombLogo != null)
+                GUI.DrawTexture(new Rect(Mid-140,127,280,56),statsBombLogo,ScaleMode.ScaleToFit);
+            Label(new Rect(Mid-285,212,570,32),"Tracking data provided by StatsBomb",21,Color.white);
+            Label(new Rect(Mid-285,252,570,26),"The local research library uses StatsBomb Open Data",16,Muted);
+            Label(new Rect(Mid-285,276,570,26),"to study player movement in NFL games.",16,Muted);
+            Box(CreditLink(0),"View data source",17,Ice,Navy);
+            Box(CreditLink(1),"Public Data User Agreement",16,Navy,Ice);
+            Label(new Rect(Mid-325,434,650,26),"Other replay sources",16,Ice);
+            Label(new Rect(Mid-325,461,650,32),"nflverse  /  NFL Big Data Bowl  /  Internet Archive tracking data",16,Muted);
         }
 
         void DrawMode(MenuOption option, Texture2D sheet, Color tint, string title, string tag, string detail)
