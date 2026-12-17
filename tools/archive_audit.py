@@ -40,7 +40,7 @@ def record(m, offset, size):
                 raise
             size *= 2
 
-def audit(m, extra_ends=()):
+def audit(m, extra_ends=(), fallback_ends=(), ends=ENDS, tail_ms=0):
     marker=m.rfind(b'"events": {')
     if marker<0:
         if m.find(b'"onTheField": {')<0:
@@ -70,12 +70,18 @@ def audit(m, extra_ends=()):
         for j,snap in enumerate(snaps):
             stop=min(snap+25000,snaps[j+1] if j+1<len(snaps) else snap+25000)
             tags=[(t,n) for t,n in items if snap<=t<stop]
-            end=next((t for t,n in tags if n in ENDS or n in extra_ends),None)
+            end=next((t for t,n in tags if n in ends or n in extra_ends),None)
+            if end is None:
+                end = next((t for t,n in tags if n in fallback_ends),None)
             result=dict(game=game,snap=snap,end=end,passing=any(n=='pass_forward' for t,n in tags))
             rows=[]
             if end:
                 first=max(0,bisect.bisect_right(timeline,snap)-1)
-                for t in timeline[first:bisect.bisect_left(timeline,end)+1]:
+                last=bisect.bisect_left(timeline,end)+1
+                if tail_ms:
+                    # Look past the event only to bracket a missing terminal sample.
+                    last=max(last,bisect.bisect_right(timeline,min(end+tail_ms,stop-1)))
+                for t in timeline[first:last]:
                     pos=frames[game][t]
                     r=record(m,pos,32768)
                     rows.append((t,[r[k].get('players') or [] for k in ('awayTeam','homeTeam')]))

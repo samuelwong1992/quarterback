@@ -28,9 +28,18 @@ static class ReplayChecks
             Require(!packed || !json.Contains("StatsBomb"),"private feed in package");
             var game = JsonSerializer.Deserialize<ReplayGameFile>(json,options);
             Require(game.Valid(g),g.id);
+            using var doc = JsonDocument.Parse(json);
+            int n = 0;
             foreach (var clip in game.plays)
             {
                 Require(clip.Situation != "OTHER",clip.context);
+                var row = doc.RootElement.GetProperty("plays")[n++];
+                bool full = row.GetProperty("fullPlay").GetBoolean();
+                bool interpolated = row.GetProperty("interpolated").GetBoolean();
+                Require(full == !string.IsNullOrEmpty(row.GetProperty("endEvent").GetString()),clip.title);
+                string label = (interpolated ? "Interpolated Data" : "Perfect Data")
+                    + (full ? " / Full Play" : " / Partial Play");
+                Require(clip.TrackingLabel == label,clip.title);
                 for (int i=0; i<22; i++)
                     Require(float.IsFinite(clip.At(i,clip.caught).Length()),clip.title);
             }

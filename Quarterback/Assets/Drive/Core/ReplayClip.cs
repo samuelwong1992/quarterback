@@ -8,6 +8,11 @@ namespace Quarterback
     public sealed class ReplayClip
     {
         public string gameId, playId, title, context, iconicDescription;
+        // These describe the original tracks, independent of playback smoothing.
+        public bool interpolated, fullPlay;
+        public string TrackingLabel => (interpolated ? "Interpolated Data" : "Perfect Data")
+            + (fullPlay ? " / Full Play" : " / Partial Play");
+
         public string Situation
         {
             get

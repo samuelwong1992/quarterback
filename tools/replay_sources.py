@@ -13,10 +13,12 @@ from pathlib import Path
 from archive_audit import audit, ms, record
 
 CATCH = {'pass_outcome_caught', 'pass_outcome_touchdown'}
+TERMINAL = {'tackle','out_of_bounds','touchdown','pass_outcome_touchdown',
+            'safety','touchback','play_end','end_of_play'}
 
 
 def extract(cache, game):
-    path = cache / 'catch' / (game['id'] + '.gz')
+    path = cache / 'play_windows_v2' / (game['id'] + '.gz')
     if path.is_file():
         return path
     exe = shutil.which('7zz') or shutil.which('7z') or next(
@@ -34,7 +36,7 @@ def extract(cache, game):
                              for e in group or [] if e.get('time') and e.get('gameId') == game['capture']})
             raw = {}
             fields = ('footballId', 'abbr', 'jerseyNumber', 'position', 'xPosition', 'yPosition')
-            for info, rows in audit(m, CATCH):
+            for info, rows in audit(m, ends=TERMINAL, fallback_ends=CATCH, tail_ms=500):
                 if info['game'] != game['capture'] or not rows:
                     continue
                 s, end = info['snap'], info['end']
@@ -58,27 +60,36 @@ def archive(cache, game, plays):
         if abs(s-t) > 4000:
             continue
         end, tags, rows = snaps[s]
-        if not any(n in CATCH and u == end for u, n in tags):
+        caught = next((u for u,n in tags if n in CATCH), None)
+        if caught is None:
             continue
-        release = next((u for u, n in tags if n == 'pass_forward' and 0 < u < end), None)
+        release = next((u for u,n in tags if n == 'pass_forward' and 0 < u < caught), None)
         if not release:
             continue
+        # Resolve the lineup through the catch first. Post-catch dropouts and
+        # new sideline players must not change the original 22 identities.
+        boundary = bisect.bisect_left([u for u,_ in rows], caught) + 1
         tracks = collections.defaultdict(list)
         roster = {}
-        for u, pair in rows:
+        for u, pair in rows[:boundary]:
             for team in pair:
                 for i, side, num, pos, x, y in team:
                     if i and x is not None and y is not None:
                         roster[i] = (side, str(num), pos)
                         tracks[i].append((u, x, y))
-        # Extra sideline IDs may appear during a play. Never switch identities.
         for side in {v[0] for v in roster.values()}:
             ids = [i for i in roster if roster[i][0] == side]
             if len(ids) > 11:
                 for i in ids:
-                    if len(tracks[i]) < len(rows):
+                    if len(tracks[i]) < boundary:
                         del roster[i]
-        yield key, roster, tracks, release, end, None, game['archive']
+        for u, pair in rows[boundary:]:
+            for team in pair:
+                for i,side,num,pos,x,y in team:
+                    if i in roster and roster[i][:2] == (side,str(num)) and x is not None and y is not None:
+                        tracks[i].append((u,x,y))
+        terminal = next((n for u,n in tags if u == end and n in TERMINAL), '')
+        yield key, roster, tracks, release, caught, None, game['archive'], end, terminal, 300
 
 
 def sample(cache, game, plays):
@@ -90,17 +101,22 @@ def sample(cache, game, plays):
     for key, rows in frames.items():
         tags = {r['event']: int(r['frame.id']) for r in rows}
         s, throw = tags.get('ball_snap'), tags.get('pass_forward')
-        end = tags.get('pass_outcome_caught') or tags.get('pass_outcome_touchdown')
-        if not s or not throw or not end:
+        caught = tags.get('pass_outcome_caught') or tags.get('pass_outcome_touchdown')
+        if not s or not throw or not caught:
             continue
+        end, terminal = min(((int(row['frame.id']),row['event']) for row in rows
+                             if row['event'] in TERMINAL and int(row['frame.id']) >= caught),
+                            default=(caught,''))
         roster, tracks = {}, collections.defaultdict(list)
         for r in rows:
             u = int(r['frame.id'])
             if s <= u <= end:
                 i = r['nflId']
+                if u > caught and i not in roster:
+                    continue
                 roster[i] = ('KC' if r['team'] == 'away' else 'NE', r['jerseyNumber'], '')
                 tracks[i].append(((u-s)*100, float(r['x']), float(r['y'])))
-        yield key, roster, tracks, (throw-s)*100, (end-s)*100, None, 'NFL sample'
+        yield key, roster, tracks, (throw-s)*100, (caught-s)*100, None, 'NFL sample', (end-s)*100, terminal, 100
 
 
 def events(cache, season):
@@ -112,7 +128,7 @@ def events(cache, season):
             tags = r['event_types'].strip('{}').replace('"', '').split(',')
             if r['event_video_timestamp'] in ('NA', ''):
                 continue
-            for tag in ('Snap', 'Pass', 'Catch'):
+            for tag in ('Snap', 'Pass', 'Catch', 'Play End'):
                 if tag in tags and 'From Snap' not in tags:
                     result[r['play_uuid']].append((tag, round(float(r['event_video_timestamp'])*1e6),
                                                    r['player_id'].removesuffix('.0'),
@@ -149,15 +165,25 @@ def statsbomb(cache, game, plays, tags):
                           v['x']+10, 160/3-v['y']) for v in tr['steps']
                          if v['x'] is not None and v['y'] is not None]
         direction = 1 if play['offense_left_to_right'] else -1
+        frame = 1000 / data['frequency']
+        last = max((seq[-1][0] for seq in tracks.values() if seq),default=0)
         if estimated:
-            yield key, roster, tracks, None, None, direction, 'StatsBomb (estimated timing)'
+            # Snap-relative samples only. No verified end event in this season.
+            yield (key, roster, tracks, None, None, direction, 'StatsBomb (estimated timing)',
+                   last, '', frame+1)
             continue
         for tag, t, q, r in ev:
             if tag != 'Pass' or q not in roster or r not in roster or t <= snap:
                 continue
             if roster[q][:2] != (p['posteam'],p['passer_jersey_number']) or roster[r][:2] != (p['posteam'],p['receiver_jersey_number']):
                 continue
-            end = next((u for name,u,i,_ in ev if name == 'Catch' and i == r and u > t), None)
-            if end:
-                yield key, roster, tracks, (t-snap)/1000, (end-snap)/1000, direction, 'StatsBomb'
+            caught = next((u for name,u,i,_ in ev if name == 'Catch' and i == r and u > t), None)
+            if caught:
+                stop = next((u for name,u,_,_ in ev if name == 'Play End' and u >= caught), None)
+                end = (stop-snap)/1000 if stop else last
+                # Video may finish between frames. Never extrapolate another sample.
+                if 0 < end-last <= frame+1:
+                    end = last
+                yield (key, roster, tracks, (t-snap)/1000, (caught-snap)/1000, direction,
+                       'StatsBomb', end, 'Play End' if stop else '', frame+1)
                 break
