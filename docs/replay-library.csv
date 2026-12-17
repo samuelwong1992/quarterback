@@ -1,0 +1,62 @@
+Game,Score,Schedule and date,Completions,Local plays,Local coverage,Bundled plays,Timing
+2023_22_SF_KC,SF 22  -  25 KC,Super Bowl LVIII / 2024-02-11,58,52,89.7%,52,Event tags
+2022_22_KC_PHI,KC 38  -  35 PHI,Super Bowl LVII / 2023-02-12,48,37,77.1%,37,Event tags
+2020_21_KC_TB,KC 9  -  31 TB,Super Bowl LV / 2021-02-07,47,42,89.4%,0,Event tags
+2018_21_NE_LA,NE 13  -  3 LA,Super Bowl LIII / 2019-02-03,40,36,90.0%,0,Event tags
+2017_21_PHI_NE,PHI 41  -  33 NE,Super Bowl LII / 2018-02-04,57,47,82.5%,0,Event tags
+2016_21_NE_ATL,NE 34  -  28 ATL,Super Bowl LI / 2017-02-05,60,32,53.3%,0,Estimated
+2023_21_KC_BAL,KC 17  -  10 BAL,AFC Championship / 2024-01-28,50,35,70.0%,35,Event tags
+2023_21_DET_SF,DET 31  -  34 SF,NFC Championship / 2024-01-28,45,41,91.1%,41,Event tags
+2022_21_SF_PHI,SF 7  -  31 PHI,NFC Championship / 2023-01-29,26,16,61.5%,16,Event tags
+2022_21_CIN_KC,CIN 20  -  23 KC,AFC Championship / 2023-01-29,55,50,90.9%,50,Event tags
+2020_20_TB_GB,TB 31  -  26 GB,NFC Championship / 2021-01-24,53,37,69.8%,0,Event tags
+2018_20_NE_KC,NE 37  -  31 KC,AFC Championship / 2019-01-20,46,37,80.4%,0,Event tags
+2017_20_JAX_NE,JAX 20  -  24 NE,AFC Championship / 2018-01-21,50,46,92.0%,0,Event tags
+2023_20_TB_DET,TB 23  -  31 DET,Divisional / 2024-01-21,56,54,96.4%,54,Event tags
+2023_19_LA_DET,LA 23  -  24 DET,Wild Card / 2024-01-14,47,47,100.0%,47,Event tags
+2023_19_GB_DAL,GB 48  -  32 DAL,Wild Card / 2024-01-14,57,48,84.2%,48,Event tags
+2023_19_CLE_HOU,CLE 14  -  45 HOU,Wild Card / 2024-01-13,51,37,72.5%,37,Event tags
+2022_19_NYG_MIN,NYG 31  -  24 MIN,Wild Card / 2023-01-15,56,50,89.3%,50,Event tags
+2022_19_MIA_BUF,MIA 31  -  34 BUF,Wild Card / 2023-01-15,41,38,92.7%,38,Event tags
+2022_19_LAC_JAX,LAC 30  -  31 JAX,Wild Card / 2023-01-14,53,53,100.0%,53,Event tags
+2022_19_DAL_TB,DAL 31  -  14 TB,Wild Card / 2023-01-16,60,56,93.3%,56,Event tags
+2022_19_BAL_CIN,BAL 17  -  24 CIN,Wild Card / 2023-01-15,40,38,95.0%,38,Event tags
+2021_20_LA_TB,LA 30  -  27 TB,Divisional / 2022-01-23,58,44,75.9%,21,Event tags
+2021_20_BUF_KC,BUF 36  -  42 KC,Divisional / 2022-01-23,60,59,98.3%,59,Event tags
+2021_19_PHI_TB,PHI 15  -  31 TB,Wild Card / 2022-01-16,52,52,100.0%,50,Event tags
+2019_18_TEN_NE,TEN 20  -  13 NE,Wild Card / 2020-01-04,29,27,93.1%,0,Event tags
+2017_19_TEN_NE,TEN 14  -  35 NE,Divisional / 2018-01-13,58,56,96.6%,0,Event tags
+2023_17_NYJ_CLE,NYJ 20  -  37 CLE,Regular Season W17 / 2023-12-28,51,50,98.0%,50,Event tags
+2023_15_MIN_CIN,MIN 24  -  27 CIN,Regular Season W15 / 2023-12-16,55,49,89.1%,49,Event tags
+2023_15_LAC_LV,LAC 21  -  63 LV,Regular Season W15 / 2023-12-14,45,41,91.1%,41,Event tags
+2023_13_SEA_DAL,SEA 35  -  41 DAL,Regular Season W13 / 2023-11-30,52,46,88.5%,46,Event tags
+2023_13_KC_GB,KC 19  -  27 GB,Regular Season W13 / 2023-12-03,46,45,97.8%,45,Event tags
+2023_13_CIN_JAX,CIN 34  -  31 JAX,Regular Season W13 / 2023-12-04,64,60,93.8%,60,Event tags
+2023_07_SF_MIN,SF 17  -  22 MIN,Regular Season W7 / 2023-10-23,56,53,94.6%,53,Event tags
+2023_05_GB_LV,GB 13  -  17 LV,Regular Season W5 / 2023-10-09,38,37,97.4%,37,Event tags
+2023_05_CHI_WAS,CHI 40  -  20 WAS,Regular Season W5 / 2023-10-05,52,48,92.3%,48,Event tags
+2023_01_DET_KC,DET 21  -  20 KC,Regular Season W1 / 2023-09-07,43,41,95.3%,41,Event tags
+2023_01_BUF_NYJ,BUF 16  -  22 NYJ,Regular Season W1 / 2023-09-11,43,35,81.4%,35,Event tags
+2022_18_DET_GB,DET 20  -  16 GB,Regular Season W18 / 2023-01-08,40,38,95.0%,38,Event tags
+2022_16_TB_ARI,TB 19  -  16 ARI,Regular Season W16 / 2022-12-25,57,56,98.2%,55,Event tags
+2022_15_MIA_BUF,MIA 29  -  32 BUF,Regular Season W15 / 2022-12-17,42,41,97.6%,41,Event tags
+2022_15_IND_MIN,IND 36  -  39 MIN,Regular Season W15 / 2022-12-17,53,47,88.7%,47,Event tags
+2022_14_LV_LA,LV 16  -  17 LA,Regular Season W14 / 2022-12-08,33,28,84.8%,28,Event tags
+2022_13_NO_TB,NO 16  -  17 TB,Regular Season W13 / 2022-12-05,57,50,87.7%,42,Event tags
+2022_10_WAS_PHI,WAS 32  -  21 PHI,Regular Season W10 / 2022-11-14,34,29,85.3%,29,Event tags
+2022_01_DEN_SEA,DEN 16  -  17 SEA,Regular Season W1 / 2022-09-12,52,49,94.2%,49,Event tags
+2021_14_BUF_TB,BUF 27  -  33 TB,Regular Season W14 / 2021-12-12,67,52,77.6%,0,Event tags
+2021_11_PIT_LAC,PIT 37  -  41 LAC,Regular Season W11 / 2021-11-21,58,54,93.1%,54,Event tags
+2021_08_GB_ARI,GB 24  -  21 ARI,Regular Season W8 / 2021-10-28,44,41,93.2%,41,Event tags
+2021_08_DAL_MIN,DAL 20  -  16 MIN,Regular Season W8 / 2021-10-31,48,46,95.8%,46,Event tags
+2021_07_IND_SF,IND 30  -  18 SF,Regular Season W7 / 2021-10-24,33,31,93.9%,31,Event tags
+2021_05_IND_BAL,IND 25  -  31 BAL,Regular Season W5 / 2021-10-11,62,54,87.1%,54,Event tags
+2021_04_TB_NE,TB 19  -  17 NE,Regular Season W4 / 2021-10-03,55,52,94.5%,49,Event tags
+2020_15_TB_ATL,TB 31  -  27 ATL,Regular Season W15 / 2020-12-20,65,64,98.5%,0,Event tags
+2019_17_MIA_NE,MIA 27  -  24 NE,Regular Season W17 / 2019-12-29,45,41,91.1%,0,Event tags
+2018_14_NE_MIA,NE 33  -  34 MIA,Regular Season W14 / 2018-12-09,41,39,95.1%,0,Event tags
+2018_06_KC_NE,KC 40  -  43 NE,Regular Season W6 / 2018-10-14,47,41,87.2%,0,Event tags
+2018_05_IND_NE,IND 24  -  38 NE,Regular Season W5 / 2018-10-04,72,69,95.8%,0,Event tags
+2018_01_HOU_NE,HOU 20  -  27 NE,Regular Season W1 / 2018-09-09,43,39,90.7%,0,Event tags
+2017_04_CAR_NE,CAR 33  -  30 NE,Regular Season W4 / 2017-10-01,54,53,98.1%,0,Event tags
+2017_01_KC_NE,KC 42  -  27 NE,Regular Season W1 / 2017-09-07,44,42,95.5%,36,Event tags

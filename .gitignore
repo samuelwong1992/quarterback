@@ -41,3 +41,6 @@ checks/bin/
 
 # Source renders copied into Unity Resources
 /generated_images/
+
+# Local tracking datasets for research only
+/Quarterback/ReplayLibrary/

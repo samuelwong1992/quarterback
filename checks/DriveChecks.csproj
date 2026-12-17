@@ -8,5 +8,6 @@
     <Compile Include="../Quarterback/Assets/Drive/Core/*.cs" />
     <Compile Include="../Quarterback/Assets/Drive/Editor/DriveChecks.cs" />
     <None Include="../Quarterback/Assets/Drive/Resources/Replays/*.json" Link="Replays/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Quarterback/Assets/Drive/Resources/ReplayGames/*.bytes;../Quarterback/Assets/Drive/Resources/ReplayGames/index.json" Link="ReplayGames/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

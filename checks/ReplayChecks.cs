@@ -11,8 +11,40 @@ static class ReplayChecks
         if (!condition) throw new Exception(label);
     }
 
+    static void CheckLibrary(string directory, bool packed)
+    {
+        var options = new JsonSerializerOptions { IncludeFields = true };
+        var index = JsonSerializer.Deserialize<ReplayLibrary>(
+            File.ReadAllText(Path.Combine(directory,"index.json")),options);
+        Require(index.Valid(),directory);
+        var categories = new bool[ReplayLibrary.Categories.Length];
+        int total = 0;
+        foreach (var g in index.games)
+        {
+            categories[g.category] = true;
+            string path = Path.Combine(directory,g.id);
+            string json = packed ? ReplayLibrary.Unpack(File.ReadAllBytes(path+".bytes")) :
+                File.ReadAllText(path+".json");
+            Require(!packed || !json.Contains("StatsBomb"),"private feed in package");
+            var game = JsonSerializer.Deserialize<ReplayGameFile>(json,options);
+            Require(game.Valid(g),g.id);
+            foreach (var clip in game.plays)
+            {
+                Require(clip.Situation != "OTHER",clip.context);
+                for (int i=0; i<22; i++)
+                    Require(float.IsFinite(clip.At(i,clip.caught).Length()),clip.title);
+            }
+            total += g.count;
+        }
+        Require(Array.TrueForAll(categories,x=>x),"empty replay category");
+        Console.WriteLine($"Validated {index.games.Length} games with {total} plays in {directory}.");
+    }
+
     public static void Run()
     {
+        CheckLibrary(Path.Combine(AppContext.BaseDirectory,"ReplayGames"),true);
+        string local = Environment.GetEnvironmentVariable("REPLAY_LIBRARY");
+        if (!string.IsNullOrEmpty(local)) CheckLibrary(local,false);
         var files = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory,"Replays"),"*.json");
         Require(files.Length > 0,"Empty replay library");
         foreach (string file in files)

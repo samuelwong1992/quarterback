@@ -40,7 +40,7 @@ def record(m, offset, size):
                 raise
             size *= 2
 
-def audit(m):
+def audit(m, extra_ends=()):
     marker=m.rfind(b'"events": {')
     if marker<0:
         if m.find(b'"onTheField": {')<0:
@@ -70,7 +70,7 @@ def audit(m):
         for j,snap in enumerate(snaps):
             stop=min(snap+25000,snaps[j+1] if j+1<len(snaps) else snap+25000)
             tags=[(t,n) for t,n in items if snap<=t<stop]
-            end=next((t for t,n in tags if n in ENDS),None)
+            end=next((t for t,n in tags if n in ENDS or n in extra_ends),None)
             result=dict(game=game,snap=snap,end=end,passing=any(n=='pass_forward' for t,n in tags))
             rows=[]
             if end:
