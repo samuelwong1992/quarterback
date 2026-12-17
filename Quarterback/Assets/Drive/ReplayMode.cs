@@ -1,31 +1,76 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using System.IO;
 
 namespace Quarterback
 {
     public sealed partial class DriveController
     {
-        readonly List<ReplayClip> allClips = new(), library = new();
-        static readonly string[] situations = { "ALL", "SUPER BOWL", "CONF. FINALS", "DIVISIONAL", "WILD CARD", "REGULAR" };
+        ReplayLibrary catalog;
+        readonly List<ReplayGame> games = new();
+        ReplayGame selectedGame;
+        ReplayClip[] library;
         int situation;
+        float gameOffset;
+        string catalogError;
+        string localRoot;
+        const string GameAssets = "ReplayGames/";
+        int RowCount => selectedGame == null ? games.Count : library.Length;
 
         Rect SituationTab(int i)
         {
-            float step = (width-38)/situations.Length;
+            float step = (width-38)/ReplayLibrary.Categories.Length;
             return new Rect(22+i*step,59,step-6,46);
+        }
+
+        void ResetList(float offset = 0)
+        {
+            replayScroll.Cancel();
+            replayScroll.SetContentHeight(RowCount*RowPitch);
+            replayScroll.Scroll(offset-replayScroll.Offset);
         }
 
         void FilterLibrary(int index)
         {
             situation = index;
-            replayScroll.Cancel();
-            replayScroll.Scroll(-replayScroll.Offset);
-            library.Clear();
-            foreach (var item in allClips)
-                if (index == 0 || item.Situation == situations[index]) library.Add(item);
-            replayScroll.SetContentHeight(library.Count*RowPitch);
+            selectedGame = null;
+            library = null;
+            games.Clear();
+            if (catalog != null)
+                foreach (var item in catalog.games)
+                    if (item.category == index) games.Add(item);
+            ResetList();
         }
+
+        public static string LoadGameData(string localRoot, string name)
+        {
+            if (localRoot != null) return File.ReadAllText(Path.Combine(localRoot,name+".json"));
+            var asset = Resources.Load<TextAsset>(GameAssets + name);
+            if (asset == null) throw new FileNotFoundException(name);
+            try { return name == "index" ? asset.text : ReplayLibrary.Unpack(asset.bytes); }
+            finally { Resources.UnloadAsset(asset); }
+        }
+
+        void OpenGame(ReplayGame entry)
+        {
+            try
+            {
+                var file = JsonUtility.FromJson<ReplayGameFile>(LoadGameData(localRoot,entry.id));
+                if (file == null || !file.Valid(entry)) throw new InvalidDataException(entry.id);
+                gameOffset = replayScroll.Offset;
+                selectedGame = entry;
+                library = file.plays;
+                catalogError = null;
+                ResetList();
+            }
+            catch (Exception e)
+            {
+                catalogError = "Game unavailable";
+                Debug.LogWarning("Replay game " + entry.id + " could not load. " + e.Message);
+            }
+        }
+
         ReplayClip clip;
         (int player, string label)[] perspectives;
         int viewer;
@@ -46,24 +91,34 @@ namespace Quarterback
         void OpenLibrary()
         {
             game.LiveIt();
-            if (allClips.Count != 0) { FilterLibrary(0); return; }
-            foreach (var asset in Resources.LoadAll<TextAsset>("Replays"))
+            catalogError = null;
+            localRoot = null;
+#if UNITY_EDITOR
+            string root = Path.Combine(Application.dataPath,"..","ReplayLibrary");
+#else
+            string root = Path.Combine(Application.persistentDataPath,"ReplayLibrary");
+#endif
+            if (File.Exists(Path.Combine(root,"index.json"))) localRoot = root;
+            try
             {
-                try
-                {
-                    var item = JsonUtility.FromJson<ReplayClip>(asset.text);
-                    if (item == null || !item.Valid())
-                    {
-                        Debug.LogWarning("Invalid replay " + asset.name);
-                        continue;
-                    }
-                    if (allClips.Exists(c => c.gameId == item.gameId && c.playId == item.playId))
-                        Debug.LogWarning("Duplicate replay " + asset.name);
-                    else allClips.Add(item);
-                }
-                catch (ArgumentException) { Debug.LogWarning("Unreadable replay " + asset.name); }
+                catalog = JsonUtility.FromJson<ReplayLibrary>(LoadGameData(localRoot,"index"));
+                if (catalog == null || !catalog.Valid()) throw new InvalidDataException("Replay index");
             }
-            allClips.Sort((a,b) => string.CompareOrdinal(a.title,b.title));
+            catch (Exception e)
+            {
+                Debug.LogWarning("Replay index could not load. " + e.Message);
+                catalog = null;
+                if (localRoot != null)
+                {
+                    localRoot = null;
+                    var bundled = Resources.Load<TextAsset>(GameAssets+"index");
+                    if (bundled != null)
+                    {
+                        var fallback = JsonUtility.FromJson<ReplayLibrary>(bundled.text);
+                        if (fallback != null && fallback.Valid()) catalog = fallback;
+                    }
+                }
+            }
             FilterLibrary(0);
         }
 
@@ -74,19 +129,26 @@ namespace Quarterback
                 if (down && HomeButton.Contains(p))
                 {
                     replayScroll.Cancel();
-                    game.Home();
+                    if (selectedGame == null) game.Home();
+                    else
+                    {
+                        selectedGame = null;
+                        library = null;
+                        ResetList(gameOffset);
+                    }
                     return;
                 }
                 if (down && p.y < LibraryTop)
                 {
-                    for (int i=0; i<situations.Length; i++)
-                        if (SituationTab(i).Contains(p)) { FilterLibrary(i); break; }
+                    for (int i=0; i<ReplayLibrary.Categories.Length; i++)
+                        if (SituationTab(i).Contains(p)) { catalogError = null; FilterLibrary(i); break; }
                     return;
                 }
                 if (!replayScroll.Pointer(id,p.x,p.y,timestamp,down,up,canceled)) return;
                 p.y -= LibraryTop;
                 int index = Mathf.FloorToInt((p.y+replayScroll.Offset)/RowPitch);
-                if (index < 0 || index >= library.Count || !Row(index).Contains(p)) return;
+                if (index < 0 || index >= RowCount || !Row(index).Contains(p)) return;
+                if (selectedGame == null) { OpenGame(games[index]); return; }
                 clip = library[index];
                 perspectives = clip.Perspectives();
                 viewer = 0;
@@ -156,24 +218,40 @@ namespace Quarterback
         {
             if (clip == null)
             {
-                BackToMenu();
-                Heading(new Rect(144,0,210,50),"LIVE IT",32,Ice,TextAnchor.MiddleLeft);
-                Label(new Rect(width-204,5,192,44),library.Count+" PLAYS",16,Muted);
-                for (int i=0; i<situations.Length; i++)
+                if (selectedGame == null) BackToMenu();
+                else
+                {
+                    Box(HomeButton,"   GAMES",16,Panel,Color.white);
+                    Chevron(HomeButton.center+Vector2.left*36,-1,Color.white);
+                }
+                Heading(new Rect(140,0,width-310,50),selectedGame == null ? "LIVE IT" : selectedGame.title,
+                    26,Ice,TextAnchor.MiddleLeft);
+                Label(new Rect(width-182,5,170,44),catalogError ??
+                    RowCount+(selectedGame == null ? " GAMES" : " PLAYS"),16,Muted);
+                for (int i=0; i<ReplayLibrary.Categories.Length; i++)
                 {
                     bool active = i == situation;
-                    Box(SituationTab(i),situations[i],width < 800 ? 13 : 16,
+                    Box(SituationTab(i),ReplayLibrary.Categories[i],width < 720 ? 12 : 16,
                         active ? Ice : Panel,active ? Navy : Color.white);
                 }
                 GUI.BeginGroup(new Rect(0,LibraryTop,width,replayScroll.Height));
                 int first = Mathf.FloorToInt(replayScroll.Offset/RowPitch);
-                for (int i=first; i<library.Count; i++)
+                for (int i=first; i<RowCount; i++)
                 {
                     Rect r = Row(i);
                     if (r.y >= replayScroll.Height) break;
-                    ReplayClip item = library[i];
                     Fill(r,Panel);
                     Fill(new Rect(r.x,r.y,4,r.height),Ice);
+                    if (selectedGame == null)
+                    {
+                        var entry = games[i];
+                        Heading(new Rect(r.x+18,r.y+15,r.width-162,36),entry.title,26,Color.white,TextAnchor.MiddleLeft);
+                        LeftLabel(new Rect(r.x+18,r.y+54,r.width-45,29),entry.context,16,Ice);
+                        Label(new Rect(r.xMax-149,r.y+16,110,36),entry.count+" PLAYS",16,Muted);
+                        Heading(new Rect(r.xMax-38,r.y+15,28,36),">",24,Ice);
+                        continue;
+                    }
+                    ReplayClip item = library[i];
                     bool iconic = !string.IsNullOrEmpty(item.iconicDescription);
                     float y = r.y+(iconic ? 4 : 23);
                     Heading(new Rect(r.x+18,y,r.width-134,34),item.title.ToUpperInvariant(),26,Color.white,TextAnchor.MiddleLeft);
@@ -190,7 +268,7 @@ namespace Quarterback
                 }
                 GUI.EndGroup();
                 ScrollIndicator(replayScroll,Ice);
-                if (library.Count == 0) Label(new Rect(0,225,width,60),"No valid replay files",20,Muted);
+                if (RowCount == 0) Label(new Rect(0,225,width,60),"No valid replay files",20,Muted);
                 return;
             }
             LookControls();
@@ -223,7 +301,7 @@ namespace Quarterback
             Box(Transport(0),playing ? "PAUSE" : elapsed == 0 ? "SNAP" : elapsed >= clip.Duration ? "REPLAY" : "RESUME",18,Ice,Navy);
             Box(Transport(1),"RESET",18,Panel,Color.white);
             Box(Transport(2),speed+"x",18,Panel,Color.white);
-            Box(Transport(3),"LIBRARY",18,Panel,Color.white);
+            Box(Transport(3),"PLAYS",18,Panel,Color.white);
         }
     }
 }
