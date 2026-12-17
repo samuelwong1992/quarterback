@@ -95,6 +95,8 @@ namespace Quarterback
             localRoot = null;
 #if UNITY_EDITOR
             string root = Path.Combine(Application.dataPath,"..","ReplayLibrary");
+#elif UNITY_IOS
+            string root = Path.Combine(Application.streamingAssetsPath,"ReplayLibrary");
 #else
             string root = Path.Combine(Application.persistentDataPath,"ReplayLibrary");
 #endif
