@@ -64,7 +64,51 @@ def estimate(p, qb, target, direction):
     return release, catch
 
 
-def make_clip(p, roster, tracks, release, end, direction, source):
+def tracking_window(roster, tracks, caught, stop, cadence):
+    """Find the longest safe common window before grading its source samples."""
+    end = stop
+    for i in roster:
+        seq = tracks[i]
+        if not seq or seq[0][0] > 0 or seq[-1][0] < caught:
+            raise ValueError('unbracketed')
+        end = min(end, seq[-1][0])
+        for a,b in zip(seq,seq[1:]):
+            if b[0] <= 0:
+                continue
+            if a[0] >= end:
+                break
+            dt = b[0]-a[0]
+            if not 0 < dt <= 500 or (dt > 300 and math.dist(a[1:],b[1:]) > .013*dt):
+                if a[0] < caught:
+                    raise ValueError('gap')
+                end = a[0]
+                break
+            if b[0] > caught and not (-3 <= b[1] <= 123 and -3 <= b[2] <= 56.34):
+                end = max(caught,a[0])
+                break
+    # Irregular archive frames are shared across the field. Missing a frame
+    # for just one player is a repair even within the normal maximum interval.
+    gap = 0
+    reference = None
+    repaired = False
+    for i in roster:
+        seq = tracks[i]
+        # Compare the bracketing frames as well. One player can miss the
+        # final shared frame and return just beyond the whistle.
+        first = bisect.bisect_right(seq, (0,math.inf))-1
+        last = bisect.bisect_left(seq, (end,))
+        stamps = [x[0] for x in seq[first:last+1]]
+        if reference is None:
+            reference = stamps
+        repaired |= stamps != reference
+        for a,b in zip(seq,seq[1:]):
+            if b[0] > 0 and a[0] < end:
+                gap = max(gap,b[0]-a[0])
+    return end, gap, repaired or gap > cadence
+
+
+def make_clip(p, roster, tracks, release, caught, direction, source,
+              stop=None, terminal='', cadence=300):
     offense, defense = p['posteam'], p['defteam']
     if collections.Counter(a for a,_,_ in roster.values()) != {offense:11, defense:11}:
         raise ValueError('lineup')
@@ -78,23 +122,12 @@ def make_clip(p, roster, tracks, release, end, direction, source):
     if q == r or roster[q][2] not in ('QB',''):
         raise ValueError('passer')
     if release is None:
-        release, end = estimate(p, tracks[q], tracks[r], direction)
-    if not 0 < release < end <= 20000:
+        release, caught = estimate(p, tracks[q], tracks[r], direction)
+    if not 0 < release < caught <= 20000:
         raise ValueError('timing')
-    gap = 0
-    for i in roster:
-        seq = tracks[i]
-        if not seq or seq[0][0] > 0 or seq[-1][0] < end:
-            raise ValueError('unbracketed')
-        for a,b in zip(seq,seq[1:]):
-            if b[0] <= 0 or a[0] >= end:
-                continue
-            dt = b[0]-a[0]
-            if not 0 < dt <= 500:
-                raise ValueError('gap')
-            if dt > 300 and math.dist(a[1:],b[1:]) > .013*dt:
-                raise ValueError('implausible gap')
-            gap = max(gap,dt)
+    if stop is None or stop < caught:
+        stop, terminal = caught, ''
+    end, gap, repaired = tracking_window(roster, tracks, caught, stop, cadence)
     mates = [i for i in roster if roster[i][0] == offense and i not in (q,r)]
     defenders = [i for i in roster if roster[i][0] == defense]
     snap = {i:at(tracks[i],0) for i in roster}
@@ -110,7 +143,12 @@ def make_clip(p, roster, tracks, release, end, direction, source):
     times = list(range(0, math.ceil(end), 100))
     if end-times[-1] < 1:
         times.pop()
-    times.append(end)
+    # Keep the catch as an exact keyframe, including very short runs.
+    times = [t for t in times if t == 0 or abs(t-caught) >= 1]
+    times.append(caught)
+    if end-caught >= .001:
+        times.append(end)
+    times.sort()
     xy = []
     for t in times:
         for i in ids:
@@ -130,8 +168,10 @@ def make_clip(p, roster, tracks, release, end, direction, source):
         title += ' TD'
     return dict(gameId=key, playId=p['play_id'], title=title, context=context,
                 offenseCode=code(offense), defenseCode=code(defense), offenseAway=offense==away,
+                interpolated=repaired, fullPlay=bool(terminal and end == stop),
+                endEvent=terminal if end == stop else '',
                 source=source, maxIntervalMs=round(gap,2), target=1, ids=ids, xy=xy,
-                times=[round(t/1000,6) for t in times], release=round(release/1000,6), caught=round(end/1000,6))
+                times=[round(t/1000,6) for t in times], release=round(release/1000,6), caught=round(caught/1000,6))
 
 
 def play_by_play(cache, plan):
@@ -148,6 +188,10 @@ def play_by_play(cache, plan):
     return games
 
 
+def quality(clip):
+    return (clip['fullPlay'], clip['times'][-1]-clip['caught'], not clip['interpolated'])
+
+
 def build(cache, dest, plan):
     dest.mkdir(parents=True, exist_ok=True)
     games = play_by_play(cache, plan)
@@ -159,7 +203,7 @@ def build(cache, dest, plan):
     index, report = [], []
     for key, game in plan.items():
         plays = games[key]
-        clips, reasons = {}, {}
+        clips, reasons, backups = {}, {}, {}
         feeds = []
         if game['archive']:
             feeds.append(sources.archive(cache,game,plays))
@@ -170,7 +214,7 @@ def build(cache, dest, plan):
         for feed in feeds:
             for i,*args in feed:
                 p = plays[i]
-                if i in clips or p['fumble']=='1' or p['lateral_reception']=='1':
+                if p['fumble']=='1' or p['lateral_reception']=='1':
                     continue
                 try:
                     clip = make_clip(p,*args)
@@ -179,15 +223,34 @@ def build(cache, dest, plan):
                     continue
                 original = legacy.get((game['capture'] or '2017090700',i)) if game['capture'] or key=='2017_01_KC_NE' else None
                 if original:
-                    clip.update(original, gameId=key, source='Original clip')
+                    for field in ('title','context','iconicDescription'):
+                        if field in original:
+                            clip[field] = original[field]
+                    if original['times'][-1] >= clip['times'][-1] or not clip['fullPlay']:
+                        # The legacy importer verified the terminal event and
+                        # retained the original complete 22-player frames.
+                        clip = dict(original, gameId=key, source='Original clip', fullPlay=True,
+                                    endEvent='original terminal', interpolated=False)
+                if i in clips:
+                    previous = clips[i]
+                    if previous['fullPlay'] or quality(clip) <= quality(previous):
+                        continue
+                    # Keep the archive version for the Git-safe resource pack.
+                    backups[i] = previous
                 clips[i] = clip
+        if game['statsbomb'] and (game['archive'] or key == '2017_01_KC_NE'):
+            fallback = dest/'fallback'
+            fallback.mkdir(exist_ok=True)
+            write_json(fallback/(key+'.json'),backups)
         if not clips:
             raise ValueError('No valid plays for '+key)
         ordered = [clips[i] for i in plays if i in clips]
         for i,p in plays.items():
             report.append([key,i,p['qtr'],p['time'],p['posteam'],p['passer_player_name'],
                            p['receiver_player_name'],clips[i]['source'] if i in clips else '',
-                           '' if i in clips else reasons.get(i,'no supported completion')])
+                           '' if i in clips else reasons.get(i,'no supported completion'),
+                           *[clips[i][k] if i in clips else '' for k in ('interpolated','fullPlay','caught')],
+                           clips[i]['times'][-1] if i in clips else ''])
         cat, label = stage(key)
         _,_,away,home = key.split('_')
         p = next(iter(plays.values()))
@@ -197,7 +260,7 @@ def build(cache, dest, plan):
         print(key,len(clips),len(plays),flush=True)
     write_json(dest/'index.json',dict(games=index))
     with (dest/'plays.csv').open('w') as f:
-        csv.writer(f).writerows([['Game','Play','Quarter','Clock','Offense','Passer','Receiver','Source','Excluded']]+report)
+        csv.writer(f).writerows([['Game','Play','Quarter','Clock','Offense','Passer','Receiver','Source','Excluded','Interpolated','Full play','Caught','Duration']]+report)
 
 
 def write_json(path, obj):

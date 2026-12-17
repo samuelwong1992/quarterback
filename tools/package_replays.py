@@ -25,8 +25,14 @@ def package():
     games = []
     for g in json.loads((LOCAL/'index.json').read_text())['games']:
         plays = json.loads((LOCAL/(g['id']+'.json')).read_text())['plays']
-        selected = [p for p in plays if p['source'] in ('NFL sample','Original clip')
-                    or p['source'].endswith('.7z')]
+        path = LOCAL/'fallback'/(g['id']+'.json')
+        backups = json.loads(path.read_text()) if path.exists() else {}
+        selected = []
+        for play in plays:
+            if play['source'].startswith('StatsBomb'):
+                play = backups.get(play['playId'])
+            if play and (play['source'] in ('NFL sample','Original clip') or play['source'].endswith('.7z')):
+                selected.append(play)
         if selected:
             write(g['id']+'.bytes',dict(plays=selected))
             games.append(dict(g,count=len(selected)))

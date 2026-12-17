@@ -80,7 +80,8 @@ namespace Quarterback
             return new Rect(Mid+(i-3)*step+3,68,step-6,46);
         }
         bool playing;
-        const float LibraryTop = 117, RowPitch = 119;
+        const float LibraryTop = 117;
+        float RowPitch => selectedGame == null ? 119 : 141;
         readonly VerticalScroll replayScroll = new VerticalScroll(LibraryTop,H-LibraryTop);
         int scrubId = -1;
         float elapsed, speed = 1;
@@ -255,16 +256,18 @@ namespace Quarterback
                     }
                     ReplayClip item = library[i];
                     bool iconic = !string.IsNullOrEmpty(item.iconicDescription);
-                    float y = r.y+(iconic ? 4 : 23);
+                    float y = r.y+(iconic ? 4 : 22);
                     Heading(new Rect(r.x+18,y,r.width-134,34),item.title.ToUpperInvariant(),26,Color.white,TextAnchor.MiddleLeft);
                     LeftLabel(new Rect(r.x+18,y+34,r.width-36,24),item.context,15,Ice);
                     Label(new Rect(r.xMax-114,y,80,34),item.Duration.ToString("0.0")+" s",17,Muted);
                     Heading(new Rect(r.xMax-38,y,28,34),">",24,Ice);
+                    LeftLabel(new Rect(r.x+18,y+58,r.width-36,23),item.TrackingLabel,15,
+                        item.fullPlay ? Accent : Color.white);
                     if (iconic)
                     {
                         bool wrap = font.wordWrap;
                         font.wordWrap = true;
-                        LeftLabel(new Rect(r.x+18,y+58,r.width-36,41),item.iconicDescription,15,Muted);
+                        LeftLabel(new Rect(r.x+18,y+81,r.width-36,41),item.iconicDescription,15,Muted);
                         font.wordWrap = wrap;
                     }
                 }
