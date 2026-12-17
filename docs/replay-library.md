@@ -2,15 +2,15 @@
 
 Choose Super Bowls, Conference Championships, Playoff Classics or Regular Season. Open a game and select a completion in game order. Plays returns to the current list and Games restores the previous scroll position.
 
-The [game manifest](../tools/replay_games.csv) covers the original 30 games, six additions, 12 reserves, seven conference championships and six Super Bowls. The seven low-coverage games are excluded. The [coverage table](replay-library.csv) compares actual imports with completed passes in nflverse. A play appears once even when both feeds cover it.
+The [game manifest](../tools/replay_games.csv) covers the original 30 games, six additions, 12 reserves, 15 more games for quarterback variety, seven conference championships and six Super Bowls. The seven low-coverage games are excluded. The [coverage table](replay-library.csv) compares actual imports with completed passes in nflverse. A play appears once even when both feeds cover it.
 
 | Category | Local games | Local plays | Bundled games | Bundled plays |
 |---|---:|---:|---:|---:|
 | Super Bowls | 6 | 246 | 2 | 89 |
 | Conference Championships | 7 | 262 | 4 | 142 |
-| Playoff Classics | 14 | 659 | 12 | 551 |
-| Regular Season | 34 | 1,561 | 26 | 1,145 |
-| Total | 61 | 2,728 | 44 | 1,927 |
+| Playoff Classics | 16 | 729 | 14 | 621 |
+| Regular Season | 47 | 2,121 | 39 | 1,705 |
+| Total | 76 | 3,358 | 59 | 2,557 |
 
 ## Data boundaries
 
