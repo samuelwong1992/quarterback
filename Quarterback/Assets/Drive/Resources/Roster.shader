@@ -17,6 +17,8 @@ Shader "Quarterback/Roster"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma target 3.0
+            // Core declares VertexPositionInputs for the URP lighting and shadow headers.
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor, _Print;

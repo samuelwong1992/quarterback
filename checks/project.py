@@ -146,7 +146,10 @@ assert states[7:]==roles
 assert slices[7:]==[(name,str(153+26*j),str(177+26*j)) for j,name in enumerate(roles)]
 assert "i<library.Length" in motion and "Connect(i,8)" in motion
 assert " / 722f" in importer and "Count()!=29" in importer
-assert (drive / "Resources/Roster.shader").is_file()
+roster = (drive / "Resources/Roster.shader").read_text()
+urp_headers = re.findall(r'^\s*#include\s+"Packages/com\.unity\.render-pipelines\.universal/ShaderLibrary/(\w+)\.hlsl"', roster, re.M)
+assert "Core" in urp_headers and "Lighting" in urp_headers and urp_headers.index("Core") < urp_headers.index("Lighting"), (
+    "Roster must import Core.hlsl before Lighting.hlsl for VertexPositionInputs")
 numbers = re.search(r'JerseyNumbers = \{([^}]+)', (drive / "RealisticPlayers.cs").read_text())[1]
 assert len(set(map(int,numbers.split(",")))) == 21
 print("Passed Summit asset, clip layout and roster checks")
