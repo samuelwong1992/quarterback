@@ -78,7 +78,7 @@ namespace Quarterback
                 return new Rect(card.xMax-204,card.y-70,204,44);
             }
         }
-        Rect CreditLink(int index) => new Rect(Mid-263+index*272,328,254,50);
+        Rect CreditLink(int index) => new Rect(Mid-263+(index%2)*272,index<2 ? 264 : 382,254,46);
         enum MenuOption { QuickPlay, LiveIt, PlayGame }
 
         Rect ModeCard(MenuOption option)
@@ -331,6 +331,8 @@ namespace Quarterback
             float horizontal = clip != null ? 85f : 95f;
             view.fieldOfView = Camera.HorizontalToVerticalFieldOfView(horizontal,view.aspect);
             if (game.State == Phase.LiveIt) { ReplayUpdate(); return; }
+            if (game.State == Phase.Resolution || game.State == Phase.Result)
+                field.FinishContest(game);
             if (OnField)
             {
                 Look();
@@ -360,6 +362,10 @@ namespace Quarterback
                         Application.OpenURL("https://github.com/hudl/amf-open-data");
                     else if (CreditLink(1).Contains(p))
                         Application.OpenURL("https://github.com/hudl/amf-open-data/blob/main/LICENSE.pdf");
+                    else if (CreditLink(2).Contains(p))
+                        Application.OpenURL("https://sketchfab.com/3d-models/american-football-player-10bf41a1c05a4c9cb74676b7dd8cb18e");
+                    else if (CreditLink(3).Contains(p))
+                        Application.OpenURL("https://creativecommons.org/licenses/by/4.0/");
                 }
                 else if (down && CreditsButton.Contains(p)) showingCredits = true;
                 else if (down && ModeCard(MenuOption.PlayGame).Contains(p)) game.ChooseTeams();

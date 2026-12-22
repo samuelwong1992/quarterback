@@ -10,137 +10,147 @@ namespace Quarterback
 
         sealed class Rig
         {
+            public bool backer;
             public Transform hips, chest, helmet;
             public readonly Transform[] thigh = new Transform[2], calf = new Transform[2],
                 boot = new Transform[2],
                 arm = new Transform[2], forearm = new Transform[2];
         }
 
-        // Elliptical cross sections from bottom to top. Each rigid bone gets one
-        // vertex-colored mesh, shared by all players in the same uniform.
-        sealed class Sculpt
+        // tools/athletes.py stores each piece in its joint's local coordinates.
+        // Combine the pieces once so details don't add renderers or draw calls.
+        sealed class AthleteMeshes
         {
-            readonly List<(int start,int count,Part part)> spans = new();
-            readonly List<Vector3> vertices = new List<Vector3>();
-            readonly List<int> indices = new List<int>();
-            readonly List<Color> colors = new List<Color>();
-            const int Sides = 16;
+            readonly Dictionary<string,List<(Part part,Color color,Vector3[] vertices,byte[] occlusion,int[] indices)>> pieces = new();
 
-            readonly Field field;
-            readonly bool away;
-            public Sculpt(Field field,bool away) { this.field = field; this.away = away; }
+            readonly List<BoneWeight> bodyWeights = new();
 
-            public void Profile(string paint, params (float y,float rx,float rz,float z)[] rings)
+            public AthleteMeshes()
             {
-                string hex = paint == "Helmet" ? (away ? Red : Blue) : paint == "Pants" ? (away ? Navy : White) : paint;
-                ColorUtility.TryParseHtmlString("#"+hex,out Color tint);
-                if (QualitySettings.activeColorSpace == ColorSpace.Linear) tint = tint.linear;
-                int start = vertices.Count;
-                if (paint == Blue || paint == Red || paint == "Helmet" || paint == "Pants")
-                    spans.Add((start,rings.Length*Sides,paint == "Helmet" ? Part.Helmet :
-                        paint == "Pants" ? Part.Trim : Part.Shirt));
-                foreach (var ring in rings)
+                var asset = Resources.Load<TextAsset>("Athletes");
+                using var reader = new System.IO.BinaryReader(new System.IO.MemoryStream(asset.bytes));
+                if (reader.ReadInt32() != 0x33304251) throw new System.IO.InvalidDataException("Athletes version");
+                while (reader.BaseStream.Position < reader.BaseStream.Length)
                 {
-                    int row = vertices.Count;
-                    for (int i = 0; i < Sides; i++)
+                    string name = reader.ReadString();
+                    var group = pieces[name] = new();
+                    int count = reader.ReadUInt16();
+                    for (int i=0; i<count; i++)
                     {
-                        float a = i*2*Mathf.PI/Sides;
-                        vertices.Add(new Vector3(ring.rx*Mathf.Cos(a),ring.y,ring.z+ring.rz*Mathf.Sin(a)));
-                        colors.Add(tint);
-                        if (row == start) continue;
-                        int u = row+i, v = row+(i+1)%Sides;
-                        indices.AddRange(new[]{u-Sides,u,v,v,v-Sides,u-Sides});
+                        Part part = (Part)reader.ReadByte();
+                        Color color = new Color32(reader.ReadByte(),reader.ReadByte(),reader.ReadByte(),255);
+                        var points = new Vector3[reader.ReadUInt16()];
+                        var triangles = new int[3*reader.ReadUInt16()];
+                        for (int j=0; j<points.Length; j++)
+                            points[j] = new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+                        var occlusion = reader.ReadBytes(points.Length);
+                        if (name=="body")
+                        {
+                            for (int j=0; j<points.Length; j++)
+                                bodyWeights.Add(new BoneWeight {
+                                    boneIndex0 = reader.ReadByte(), boneIndex1 = reader.ReadByte(),
+                                    boneIndex2 = reader.ReadByte(), boneIndex3 = reader.ReadByte(),
+                                    weight0 = reader.ReadByte()/255f, weight1 = reader.ReadByte()/255f,
+                                    weight2 = reader.ReadByte()/255f, weight3 = reader.ReadByte()/255f
+                                });
+                        }
+                        for (int j=0; j<triangles.Length; j++) triangles[j] = reader.ReadUInt16();
+                        group.Add((part,color,points,occlusion,triangles));
                     }
                 }
-                int top = vertices.Count-Sides;
-                for (int i = 1; i < Sides-1; i++)
-                    indices.AddRange(new[]{start,start+i,start+i+1,top,top+i+1,top+i});
             }
 
-            public void Oval(string paint,float x,float y,float z,float w,float h,float d)
+            public Mesh Make(Field field,bool away,string name,int number=0)
             {
-                int start = vertices.Count;
-                Profile(paint,(y-h,.01f,.01f,z),(y-h*.75f,w*.66f,d*.66f,z),
-                    (y-h*.4f,w*.92f,d*.92f,z),(y,w,d,z),(y+h*.4f,w*.92f,d*.92f,z),
-                    (y+h*.75f,w*.66f,d*.66f,z),(y+h,.01f,.01f,z));
-                for (int i = start; i < vertices.Count; i++) vertices[i] += Vector3.right*x;
-            }
-
-            public Mesh Finish(string name)
-            {
+                var vertices = new List<Vector3>();
+                var triangles = new List<int>();
+                var colors = new List<Color>();
+                var spans = new List<(int,int,Part)>();
+                var finishData = new List<Vector2>();
+                bool head = name.StartsWith("helmet");
+                ColorUtility.TryParseHtmlString("#"+(away ? Red : Blue),out Color jersey);
+                ColorUtility.TryParseHtmlString("#"+(away ? Navy : White),out Color pants);
+                void Append(string key)
+                {
+                    foreach (var piece in pieces[key])
+                    {
+                        int start = vertices.Count;
+                        Part part = piece.part;
+                        Color tint = part == Part.Skin ? Color.clear : part == Part.Trim ? pants :
+                            part == Part.Print ? Color.white : part == Part.Fixed ? piece.color : jersey;
+                        if (QualitySettings.activeColorSpace == ColorSpace.Linear) tint = tint.linear;
+                        if (part != Part.Fixed && part != Part.Skin)
+                            spans.Add((start,piece.vertices.Length,part));
+                        vertices.AddRange(piece.vertices);
+                        foreach (int index in piece.indices) triangles.Add(start+index);
+                        float finish = head && part == Part.Skin ? 2 : part == Part.Helmet ? 1 :
+                            part == Part.Shirt || part == Part.Trim ? -1 : 0;
+                        for (int i=0; i<piece.vertices.Length; i++)
+                        {
+                            colors.Add(tint);
+                            finishData.Add(new Vector2(finish,piece.occlusion[i]/255f));
+                        }
+                    }
+                }
+                if (number==0) Append(name);
+                if (number>0)
+                {
+                    Append($"{number/10}/-1");
+                    Append($"{number%10}/1");
+                }
                 var mesh = new Mesh { name = name };
                 mesh.SetVertices(vertices);
                 mesh.SetColors(colors);
-                mesh.SetTriangles(indices,0);
+                mesh.SetUVs(1,finishData);
+                mesh.SetTriangles(triangles,0);
                 mesh.RecalculateNormals();
-                field.kits.Add((mesh,away,colors.ToArray(),new List<(int,int,Part)>(spans)));
-                spans.Clear();
-                vertices.Clear();
-                indices.Clear();
-                colors.Clear();
+                if (name=="body") mesh.boneWeights = bodyWeights.ToArray();
+                field.kits.Add((mesh,away,colors.ToArray(),spans));
                 return mesh;
             }
         }
 
-        void BuildRigs(int first,int end,string jersey)
+        // Bone order and shoulder angle match the A-pose in athletic_fit.py.
+        // Bind before varying the player's build so the kit scales with the torso.
+        static void DressBody(Rig r,Mesh mesh,Material material)
         {
-            var s = new Sculpt(this,jersey == Red);
-            const string skin = "945137", black = "101827";
-            s.Profile(jersey,(-.08f,.19f,.15f,0),(.12f,.18f,.13f,0),(.29f,.22f,.155f,0),
-                (.44f,.29f,.19f,.015f),(.55f,.31f,.165f,0),(.61f,.21f,.13f,0),(.63f,.1f,.1f,0));
-            s.Profile("Pants",(-.105f,.17f,.135f,0),(-.04f,.215f,.17f,-.01f),(.08f,.194f,.15f,0));
-            s.Profile(black,(.065f,.20f,.155f,0),(.105f,.196f,.148f,0));
-            s.Oval(skin,0,.64f,0,.104f,.12f,.102f);
-            for (int side = -1; side <= 1; side += 2)
+            Transform[] bones = { r.hips,r.chest,
+                r.thigh[0],r.calf[0],r.arm[0],r.forearm[0],
+                r.thigh[1],r.calf[1],r.arm[1],r.forearm[1] };
+            if (mesh.bindposeCount==0)
             {
-                s.Oval(jersey,side*.242f,.502f,0,.148f,.115f,.165f);
-                s.Oval(White,side*.24f,.545f,0,.033f,.077f,.17f);
+                var bind = new Matrix4x4[bones.Length];
+                for (int j=0; j<bones.Length; j++)
+                    bind[j] = bones[j].worldToLocalMatrix*r.hips.localToWorldMatrix;
+                mesh.bindposes = bind;
             }
-            Mesh chest = s.Finish("Jersey and shoulder pads");
+            var renderer = r.hips.gameObject.AddComponent<SkinnedMeshRenderer>();
+            renderer.sharedMesh = mesh;
+            renderer.sharedMaterial = material;
+            renderer.rootBone = r.hips;
+            renderer.bones = bones;
+            renderer.quality = SkinQuality.Bone4;
+            renderer.localBounds = new Bounds(Vector3.zero,Vector3.one*3);
+        }
 
-            s.Oval("Helmet",0,.02f,0,.164f,.187f,.19f);
-            s.Oval(White,0,.025f,0,.027f,.187f,.191f);
-            s.Oval(black,0,.006f,.107f,.155f,.087f,.122f);
-            s.Oval("51718B",0,.04f,.204f,.093f,.012f,.023f);
-            s.Oval(White,0,-.126f,.136f,.081f,.044f,.059f);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                s.Oval("Helmet",side*.134f,-.052f,.012f,.036f,.081f,.094f);
-                s.Oval(black,side*.168f,-.035f,.012f,.006f,.024f,.023f);
-                s.Oval(Navy,side*.139f,-.067f,.14f,.014f,.015f,.104f);
-                s.Oval(Navy,side*.086f,-.087f,.234f,.011f,.055f,.013f);
-            }
-            foreach (float y in new[]{-.049f,-.119f}) s.Oval(Navy,0,y,.232f,.15f,.013f,.017f);
-            Mesh helmet = s.Finish("Striped helmet and face cage");
+        // Cosmetic numbers stay with the rig. Tracking clips lack roster numbers.
+        static readonly int[] JerseyNumbers = { 81,17,11,88,87,53,24,21,32,54,58,27,95,71,66,62,77,90,97,93,99 };
 
-            s.Profile("Pants",(-.49f,.075f,.08f,0),(-.4f,.094f,.105f,.012f),
-                (-.22f,.119f,.139f,.012f),(-.08f,.123f,.146f,-.012f),(.05f,.092f,.107f,0));
-            s.Profile(jersey,(-.385f,.1f,.111f,.012f),(-.35f,.105f,.118f,.012f));
-            Mesh thigh = s.Finish("Padded thigh");
-            s.Profile(White,(-.43f,.055f,.067f,0),(-.32f,.06f,.068f,0),
-                (-.157f,.085f,.101f,-.018f),(-.055f,.08f,.086f,0),(.045f,.077f,.084f,0));
-            s.Profile(jersey,(-.153f,.087f,.103f,-.018f),(-.092f,.086f,.098f,-.009f));
-            Mesh calf = s.Finish("Sock");
-            s.Profile(black,(-.51f,.079f,.171f,.077f),(-.463f,.085f,.178f,.078f),
-                (-.428f,.08f,.139f,.041f),(-.38f,.066f,.083f,0));
-            s.Profile(jersey,(-.517f,.078f,.17f,.077f),(-.5f,.082f,.174f,.077f));
-            Mesh boot = s.Finish("Cleat");
-
-            s.Profile(skin,(-.34f,.063f,.069f,0),(-.217f,.083f,.091f,0),(-.08f,.089f,.099f,0));
-            s.Oval(jersey,0,-.055f,0,.112f,.15f,.129f);
-            s.Profile(White,(-.18f,.092f,.103f,0),(-.145f,.096f,.108f,0));
-            Mesh arm = s.Finish("Sleeve and biceps");
-            s.Profile(skin,(-.29f,.045f,.05f,0),(-.113f,.07f,.078f,0),(-.036f,.072f,.073f,0),(.046f,.056f,.06f,0));
-            s.Profile(jersey,(-.3f,.054f,.055f,0),(-.235f,.057f,.064f,0));
-            s.Oval(White,0,-.354f,0,.058f,.105f,.049f);
-            s.Oval(White,0,-.336f,.046f,.033f,.059f,.027f);
-            Mesh glove = s.Finish("Forearm and glove");
-
+        void BuildRigs(AthleteMeshes meshes,int first,int end,string jersey)
+        {
+            bool away = jersey == Red;
+            Mesh[] helmets = new Mesh[3];
+            for (int j=0; j<helmets.Length; j++)
+                helmets[j] = meshes.Make(this,away,$"helmet{j-1}");
+            Mesh body = meshes.Make(this,away,"body");
+            Mesh boot = meshes.Make(this,away,"boot");
+            Mesh[] gloves = { meshes.Make(this,away,"glove-1"), meshes.Make(this,away,"glove1") };
+            Material athlete = uniforms;
             Transform Bone(Transform parent,Mesh mesh,float x,float y)
             {
                 Transform bone = Pivot(parent,mesh.name,new Vector3(x,y,0));
                 bone.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
-                bone.gameObject.AddComponent<MeshRenderer>().sharedMaterial = uniforms;
+                bone.gameObject.AddComponent<MeshRenderer>().sharedMaterial = mesh == boot ? uniforms : athlete;
                 return bone;
             }
             // Slots 13–20 complete both lines and are reused by replays.
@@ -149,34 +159,42 @@ namespace Quarterback
                 int i = slot < end ? slot : slot-end+(first == 0 ? 13 : 17);
                 players[i] = Pivot(null,jersey == Blue ? "Offense" : "Defense",Vector3.zero);
                 Shape(players[i],"114735",new Vector3(0,.018f,0),new Vector3(1.15f,.023f,.72f),PrimitiveType.Sphere);
+                athlete = complexions[(i*3+i/5)%complexions.Length];
                 var r = rigs[i] = new Rig();
                 r.hips = Pivot(players[i],"Athlete",Vector3.zero);
+                Mesh chest = meshes.Make(this,away,"Numbers",JerseyNumbers[i]);
                 r.chest = Bone(r.hips,chest,0,0);
-                r.helmet = Bone(r.chest,helmet,0,.766f);
+                float build = i==5 || i>=12 ? 1.09f : .94f+.025f*((i*7)%5);
+                r.helmet = Bone(r.chest,helmets[i%3],0,.746f);
                 for (int k = 0; k < 2; k++)
                 {
                     float side = k*2-1;
-                    r.thigh[k] = Bone(r.hips,thigh,side*.12f,0);
-                    r.calf[k] = Bone(r.thigh[k],calf,0,-.46f);
+                    r.thigh[k] = Pivot(r.hips,"Thigh",Vector3.right*(side*.11f));
+                    r.calf[k] = Pivot(r.thigh[k],"Shin",Vector3.down*.46f);
                     r.boot[k] = Bone(r.calf[k],boot,0,0);
-                    r.arm[k] = Bone(r.chest,arm,side*.315f,.49f);
-                    r.forearm[k] = Bone(r.arm[k],glove,0,-.32f);
+                    r.arm[k] = Pivot(r.chest,"Upper arm",new Vector3(side*.239f,.49f,0));
+                    r.forearm[k] = Bone(r.arm[k],gloves[k],0,-.32f);
+                    r.arm[k].localRotation = Quaternion.AngleAxis(side*.72f*Mathf.Rad2Deg,Vector3.forward);
                 }
+                DressBody(r,body,athlete);
+                r.chest.localScale = new Vector3(build,1,build);
+                r.helmet.localScale = new Vector3(1/build,1,1/build);
             }
         }
 
-        void GuideCatch(float time)
+        void GuideCatch(float time,float duration)
         {
-            ball.position = Vector3.Lerp(ball.position,catchPoint,Mathf.SmoothStep(0,1,1+time/.055f));
+            ball.position = Vector3.Lerp(ball.position,catchPoint,Mathf.SmoothStep(0,1,1+time/duration));
         }
 
         void Carry(int target)
         {
             ball.position = catchPoint;
-            ball.rotation = rigs[target].chest.rotation*Quaternion.Euler(-28,0,0);
+            ball.rotation = (roster[target]!=null ? players[target].rotation : rigs[target].chest.rotation)
+                *Quaternion.Euler(-28,0,0);
         }
 
-        void PosePlayer(int i,float phase,float pace,bool target,float time,Vector3 toQB)
+        void PosePlayer(int i,float phase,Vector3 velocity,float cut,bool defender,bool target,float time,Vector3 toQB)
         {
             Rig r = rigs[i];
             float reach = target ? Mathf.SmoothStep(0,1,(time+.29f)/.24f) : 0;
@@ -188,42 +206,50 @@ namespace Quarterback
                 turn = Mathf.Clamp(Mathf.Atan2(pass.x,pass.z)*Mathf.Rad2Deg,-85,85)*reach*(1-tuck);
             }
 
+            Vector3 local = players[i].InverseTransformDirection(velocity);
+            float pace = Mathf.Clamp01(local.magnitude/7.6f);
+            Vector3 direction = local.normalized;
+            float forward = Mathf.Max(0,direction.z);
+            float drive = Mathf.SmoothStep(0,1,pace*1.55f);
+            float sprint = forward*pace;
+            float guard = defender ? (1-forward*drive)*(r.backer ? 1 : .73f) : 0;
+            float bank = cut*pace;
             float swing = Mathf.Sin(phase);
-            float lean = Mathf.Lerp(6+10*pace,2,reach*(1-tuck));
-            float height = .98f+.044f*pace*swing*swing;
-            r.chest.localRotation = Quaternion.Euler(lean,turn+9*swing*pace*(1-reach),0);
-            r.helmet.localRotation = Quaternion.Euler(-lean*.8f,turn*.48f,0);
+            float lean = Mathf.Lerp(8+11*sprint+12*guard,2,reach*(1-tuck));
+            float flight = sprint*Mathf.Pow(swing*swing,2);
+            float height = .914f-.115f*guard-.066f*Mathf.Abs(bank)
+                -.034f*sprint+.024f*drive*swing*swing+.09f*flight;
+            r.hips.localPosition = new Vector3(.049f*bank+.024f*guard*swing*drive,height,0);
+            float twist = 12*swing*sprint*(1-reach);
+            r.chest.localRotation = Quaternion.Euler(lean,turn-twist+15*bank,-14*bank-5*direction.x*drive);
+            float scan = Mathf.Clamp(Vector3.SignedAngle(players[i].forward,toQB,Vector3.up),-42,42)*guard;
+            r.helmet.localRotation = Quaternion.Euler(-lean*.83f,turn*.48f+twist*.7f+scan+14*bank,7*bank);
             Vector3 pocket = Vector3.Lerp(new Vector3(0,.54f,.52f),new Vector3(-.252f,.276f,.227f),tuck);
-
 
             for (int k = 0; k < 2; k++)
             {
                 float side = 2*k-1;
-                float step = side*swing*pace;
-                float recovery = Mathf.Max(0,side*Mathf.Cos(phase))*pace;
-                r.thigh[k].localRotation = Quaternion.Euler(-10-43*step-17*recovery,0,side*3);
-                r.calf[k].localRotation = Quaternion.Euler(17+73*recovery,0,0);
-
-                r.boot[k].SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
-
-                // Keep the lowest point of each sole above the turf, allowing
-                // both feet to leave the ground during the flight of a stride.
-                Quaternion thigh = r.thigh[k].localRotation;
-                Quaternion shin = thigh*r.calf[k].localRotation;
-                float knee = (thigh*Vector3.down).y*.46f;
-                float toe = (shin*new Vector3(0,-.517f,.247f)).y;
-                float heel = (shin*new Vector3(0,-.517f,-.093f)).y;
-                height = Mathf.Max(height,-knee-Mathf.Min(toe,heel));
+                // Mid-stance travels opposite the root. The opposite leg folds
+                // under the hip, with a higher heel and toe roll at speed.
+                float step = -side*swing;
+                float recovery = Mathf.Max(0,-side*Mathf.Cos(phase));
+                float lift = recovery*recovery*(.105f*drive+.28f*sprint)+.155f*flight;
+                float width = .151f+.126f*guard+.069f*Mathf.Abs(direction.x)*drive;
+                Vector3 ankle = new Vector3(side*width,.107f+lift,side*.075f*(1-drive));
+                ankle.z += direction.z*step*(.24f*drive+.21f*pace)-.15f*recovery*sprint;
+                ankle.x += direction.x*step*.177f*drive;
+                float pitch = recovery*recovery*sprint*(39-25*step);
+                Plant(r,k,ankle,side,pitch,3+8*guard);
 
                 Transform upper = r.arm[k], lower = r.forearm[k];
-                upper.localRotation = Quaternion.Euler(8+43*step,0,side*8);
-                lower.localRotation = Quaternion.Euler(-35-46*pace,0,0);
+                float pump = step*direction.z*(20*drive+26*pace);
+                upper.localRotation = Quaternion.Euler(10+pump-17*guard,0,side*(7+14*guard)-direction.x*drive*step*16);
+                lower.localRotation = Quaternion.Euler(-38-40*pace-19*guard+9*step*sprint,0,0);
                 if (!target) continue;
                 float weight = k == 0 ? reach : reach*(1-tuck);
                 Vector3 hand = pocket+Vector3.right*(side*.115f);
                 Reach(upper,lower,hand,side,weight);
             }
-            r.hips.localPosition = Vector3.up*height;
             if (target) catchPoint = r.chest.TransformPoint(pocket);
         }
 
