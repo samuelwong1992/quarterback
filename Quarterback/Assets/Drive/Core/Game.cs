@@ -32,6 +32,7 @@ namespace Quarterback
         public V Ball { get; private set; }
         public float Height { get; private set; }
         public double Time { get; private set; }
+        public int ContestDefender { get; private set; } = -1;
         public Pass Kind { get; private set; }
         readonly Random random, physics;
         readonly Movement[] runners = new Movement[5];
@@ -146,6 +147,7 @@ namespace Quarterback
             QB = Ball = new V(0, spot - 3);
             Rush = Eleven ? new PassRush(physics,Match?.Home.Protection ?? 82,Match?.Away.Rush ?? 82) : null;
             Height = 2;
+            ContestDefender = -1;
             Throw = new Gesture(Rush?.Contact ?? Gesture.Clock);
             for (int i = 0; i < closest.Length; i++) closest[i] = float.PositiveInfinity;
             simulated = Time = 0;
@@ -252,7 +254,7 @@ namespace Quarterback
                 if (closest[i] > 1.05f || closest[i] < 0) continue;
                 Outcome? hit = Contest(closest[i], reachHeight[i], random.NextDouble());
                 closest[i] = -1;
-                if (hit.HasValue) { Finish(hit.Value); return; }
+                if (hit.HasValue) { ContestDefender = i; Finish(hit.Value); return; }
             }
             if (simulated < arrival) return;
             if (random.NextDouble() < DropChance) { Finish(Outcome.Drop); return; }

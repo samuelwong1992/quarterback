@@ -127,18 +127,22 @@ namespace Quarterback
         {
             BackToMenu();
             Heading(new Rect(Mid-200,4,400,48),"ACKNOWLEDGEMENTS",30,Color.white);
-            Rounded(new Rect(Mid-299,84,598,324),Panel,16);
-            Rounded(new Rect(Mid-165,113,330,84),Color.white,10);
+            Rounded(new Rect(Mid-299,61,598,381),Panel,16);
+            Rounded(new Rect(Mid-165,75,330,76),Color.white,10);
             if (statsBombLogo == null) statsBombLogo = Resources.Load<Texture2D>("StatsBomb");
             if (statsBombLogo != null)
-                GUI.DrawTexture(new Rect(Mid-140,127,280,56),statsBombLogo,ScaleMode.ScaleToFit);
-            Label(new Rect(Mid-285,212,570,32),"Tracking data provided by StatsBomb",21,Color.white);
-            Label(new Rect(Mid-285,252,570,26),"The local research library uses StatsBomb Open Data",16,Muted);
-            Label(new Rect(Mid-285,276,570,26),"to study player movement in NFL games.",16,Muted);
+                GUI.DrawTexture(new Rect(Mid-140,85,280,56),statsBombLogo,ScaleMode.ScaleToFit);
+            Label(new Rect(Mid-285,154,570,32),"Tracking data provided by StatsBomb",21,Color.white);
+            Label(new Rect(Mid-285,193,570,26),"The local research library uses StatsBomb Open Data",16,Muted);
+            Label(new Rect(Mid-285,217,570,26),"to study player movement in NFL games.",16,Muted);
             Box(CreditLink(0),"View data source",17,Ice,Navy);
             Box(CreditLink(1),"Public Data User Agreement",16,Navy,Ice);
-            Label(new Rect(Mid-325,434,650,26),"Other replay sources",16,Ice);
-            Label(new Rect(Mid-325,461,650,32),"nflverse  /  NFL Big Data Bowl  /  Internet Archive tracking data",16,Muted);
+            Label(new Rect(Mid-290,320,580,28),"American Football Player by Stuffed Dog Digital",18,Color.white);
+            Label(new Rect(Mid-290,346,580,26),"Adapted mesh, uniform, rig and animations",16,Muted);
+            Box(CreditLink(2),"View player model",17,Ice,Navy);
+            Box(CreditLink(3),"CC BY 4.0 license",16,Navy,Ice);
+            Label(new Rect(Mid-325,453,650,26),"Other replay sources",16,Ice);
+            Label(new Rect(Mid-325,480,650,32),"nflverse  /  NFL Big Data Bowl  /  Internet Archive tracking data",16,Muted);
         }
 
         void DrawMode(MenuOption option, Texture2D sheet, Color tint, string title, string tag, string detail)
@@ -230,6 +234,7 @@ namespace Quarterback
 
         void OnDestroy()
         {
+            field?.ReleaseRoster();
             if (modeArt != null) Destroy(modeArt);
             if (teamArt != null) Destroy(teamArt);
             foreach (var diagram in diagrams)
@@ -275,11 +280,11 @@ namespace Quarterback
             {
                 var points = routes[j].Points;
                 Vector2 a = Map(points[0]);
-                for (int k = 1; k < points.Count; k++)
+                for (int k = 1; k < routes[j].DiagramPointCount; k++)
                 {
                     Vector2 b = Map(points[k]);
                     Stroke(a,b,colors[j],3);
-                    if (k == points.Count-1)
+                    if (k == routes[j].DiagramPointCount-1)
                     {
                         Vector2 d = (b-a).normalized*resolution;
                         Vector2 wing = new Vector2(-d.y,d.x)*4;

@@ -4,6 +4,7 @@ Shader "Quarterback/Gridiron"
     {
         _Color ("Tint", Color) = (1,1,1,1)
         _Surface ("Surface", Float) = 0
+        _FaceDetail ("Facial detail", 2D) = "gray" {}
     }
     SubShader
     {
@@ -19,26 +20,40 @@ Shader "Quarterback/Gridiron"
                 half4 _Color;
                 float _Surface;
             CBUFFER_END
+            TEXTURE2D(_FaceDetail);
+            SAMPLER(sampler_FaceDetail);
             struct Varyings
             {
                 float4 position : SV_POSITION;
                 float3 world : TEXCOORD0;
                 half3 shade : TEXCOORD1;
+                float3 cloth : TEXCOORD2;
+                float3 face : TEXCOORD3;
+                half4 shell : TEXCOORD4;
             };
-            Varyings Vert(float3 position : POSITION, float3 normal : NORMAL, half4 tint : COLOR)
+            Varyings Vert(float3 position : POSITION, float3 normal : NORMAL, half4 tint : COLOR, float2 finish : TEXCOORD1)
             {
                 Varyings o;
                 o.world = TransformObjectToWorld(position);
                 o.position = TransformWorldToHClip(o.world);
                 half3 n = TransformObjectToWorldNormal(normal);
                 half sun = saturate(dot(n, half3(-.36,.8,-.48)));
-                half3 baseColor = _Surface == 3 ? tint.rgb : _Color.rgb;
+                // Skin vertices have zero alpha. All uniform colors stay opaque.
+                half3 baseColor = _Surface == 3 ? lerp(_Color.rgb,tint.rgb,tint.a) : _Color.rgb;
                 half3 light = half3(.50,.55,.66) + half3(.69,.64,.53)*sun;
                 o.shade = baseColor*light;
+                // Invert the helmet fit applied in tools/athletes.py.
+                o.face = float3(position.xy/float2(.84*.23,.865*.25)+float2(.5,.6),finish.x-1.5);
+                o.shell = half4(n,saturate(1-abs(finish.x-1)));
+                o.cloth = float3(position.x + .68*position.z, position.y, saturate(-finish.x));
                 if (_Surface == 3)
                 {
                     half rim = 1-saturate(dot(n,GetWorldSpaceNormalizeViewDir(o.world)));
-                    o.shade += half3(.12,.17,.20)*rim*rim*saturate(n.y+.45);
+                    half3 halfway = normalize(GetWorldSpaceNormalizeViewDir(o.world) + half3(-.36,.8,-.48));
+                    half specular = saturate(dot(n,halfway));
+                    o.shade += (1-tint.a)*.065*pow(specular,14);
+                    o.shade += half3(.075,.095,.11)*rim*rim*saturate(n.y+.45);
+                    o.shade *= 1-.78*finish.y;
                 }
                 return o;
             }
@@ -51,6 +66,31 @@ Shader "Quarterback/Gridiron"
             half4 Frag(Varyings i) : SV_Target
             {
                 half3 color = i.shade;
+                if (_Surface == 3)
+                {
+                    if (i.shell.w>.5)
+                    {
+                        // Evaluate the curved shell per pixel to keep small
+                        // highlights moving continuously across the crown.
+                        half3 view = GetWorldSpaceNormalizeViewDir(i.world);
+                        half3 n = normalize(i.shell.xyz);
+                        half3 reflection = reflect(-view,n);
+                        half sky = smoothstep(.05,.5,reflection.y);
+                        half edge = 1-saturate(dot(view,n));
+                        color += lerp(half3(.015,.027,.017),half3(.13,.19,.28),sky)
+                               * (.21+.79*edge*edge);
+                        half glint = saturate(dot(reflection,half3(-.36,.8,-.48)));
+                        color += .86*pow(glint,46);
+                    }
+                    if (i.face.z>0)
+                        color *= 2*SAMPLE_TEXTURE2D(_FaceDetail,sampler_FaceDetail,i.face.xy).rgb;
+                    // Local coordinates keep the weave fixed to the moving jersey.
+                    float2 uv = i.cloth.xy*float2(240,310);
+                    float strength = i.cloth.z*saturate(1-length(fwidth(uv)));
+                    uv.x += .5*frac(floor(uv.y)*.5);
+                    float2 stitch = frac(uv)-.5;
+                    color *= 1 + strength*(.06-.29*saturate(1-8*dot(stitch,stitch)));
+                }
                 if (_Surface == 1)
                 {
                     // Fade the grass grain with distance to avoid shimmer on a moving phone.

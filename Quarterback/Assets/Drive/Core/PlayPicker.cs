@@ -35,10 +35,10 @@ namespace Quarterback
             foreach (var route in routes)
             {
                 var points = route.Points;
-                for (int j = 1; j < points.Count; j++)
+                for (int j = 1; j < route.DiagramPointCount; j++)
                 {
                     float yards = points[j].Y-spot;
-                    bool continues = j == points.Count-1 && points[j].X == points[j-1].X &&
+                    bool continues = j == route.DiagramPointCount-1 && points[j].X == points[j-1].X &&
                         (route.End == Ending.Vertical || yards > 30);
                     if (!continues) depth = Math.Max(depth,yards);
                 }

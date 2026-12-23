@@ -42,7 +42,9 @@ namespace Quarterback
         Rect safe;
         float scale, width;
         const float H = 540;
-        const float EyeHeight = 1.94f; // Field units are yards. Approximate standing eye level of 1.77 m.
+        // Field units are yards. The QB reads the pocket with knees slightly bent.
+        const float QuarterbackEyeHeight = 1.80f; // 1.65 m
+        const float ReceiverEyeHeight = 1.94f; // 1.77 m
         float Mid => width / 2;
         bool right, motion, calibrate;
         AttitudeSensor sensor;
@@ -78,7 +80,7 @@ namespace Quarterback
                 return new Rect(card.xMax-134,card.y-70,134,44);
             }
         }
-        Rect CreditLink(int index) => new Rect(Mid-263+index*272,328,254,50);
+        Rect CreditLink(int index) => new Rect(Mid-263+(index%2)*272,index<2 ? 264 : 382,254,46);
         enum MenuOption { QuickPlay, LiveIt, PlayGame }
 
         Rect ModeCard(MenuOption option)
@@ -335,11 +337,13 @@ namespace Quarterback
             float horizontal = clip != null ? 85f : 95f;
             view.fieldOfView = Camera.HorizontalToVerticalFieldOfView(horizontal,view.aspect);
             if (game.State == Phase.LiveIt) { ReplayUpdate(); return; }
+            if (game.State == Phase.Resolution || game.State == Phase.Result)
+                field.FinishContest(game);
             if (OnField)
             {
                 Look();
                 game.AdvanceTo(Time.realtimeSinceStartupAsDouble);
-                transform.position = Field.World(game.QB,EyeHeight);
+                transform.position = Field.World(game.QB,QuarterbackEyeHeight);
                 Project();
                 field.Show(game);
                 RecordFinal();
@@ -366,6 +370,10 @@ namespace Quarterback
                         Application.OpenURL("https://github.com/hudl/amf-open-data");
                     else if (CreditLink(1).Contains(p))
                         Application.OpenURL("https://github.com/hudl/amf-open-data/blob/main/LICENSE.pdf");
+                    else if (CreditLink(2).Contains(p))
+                        Application.OpenURL("https://sketchfab.com/3d-models/american-football-player-10bf41a1c05a4c9cb74676b7dd8cb18e");
+                    else if (CreditLink(3).Contains(p))
+                        Application.OpenURL("https://creativecommons.org/licenses/by/4.0/");
                 }
                 else if (down && CreditsButton.Contains(p)) showingCredits = true;
                 else if (down && FormatButton.Contains(p))
@@ -412,7 +420,7 @@ namespace Quarterback
                 {
                     if (!Card(slot).Contains(p)) continue;
                     game.Select(PlayPicker.PlayAt(slot));
-                    transform.position = Field.World(game.QB,EyeHeight);
+                    transform.position = Field.World(game.QB,QuarterbackEyeHeight);
                     ResetView();
                     field.Align(game);
                     break;

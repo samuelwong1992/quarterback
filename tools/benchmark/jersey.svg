@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="4096" height="2048" viewBox="0 0 1024 512">
+<defs>
+ <linearGradient id="weft" x2="0" y2="100%"><stop stop-color="#65142b"/><stop offset="1" stop-color="#921435"/></linearGradient>
+ <pattern id="mesh" width="2.2" height="2.4" patternUnits="userSpaceOnUse">
+  <circle cx=".6" cy=".6" r=".31" fill="#1a0e18" opacity=".44"/>
+  <circle cx="1.7" cy="1.8" r=".31" fill="#1a0e18" opacity=".44"/>
+ </pattern>
+ <g id="digits" stroke="#e6ad50" stroke-width="1.65" stroke-linejoin="round" fill="#fff9eb">
+  <path d="M-5 0H-51V53H-23V79H-34V68H-51V86L-43 95H-13L-5 86V45L-13 37H-34V16H-5Z"/>
+  <path d="M10 0H26L19 55H32V0H49V55H55V71H49V95H32V71H4V55Z"/>
+ </g>
+ <g id="stripe">
+  <path d="M0 0Q105 60 211 0" fill="none" stroke="#f4b84e" stroke-width="23"/>
+  <path d="M0 0Q105 60 211 0" fill="none" stroke="#fff8eb" stroke-width="12"/>
+ </g>
+</defs>
+<rect width="1024" height="512" fill="url(#weft)"/>
+<use xlink:href="#stripe" x="15" y="316"/>
+<use xlink:href="#stripe" x="251" y="316"/>
+<rect width="1024" height="512" fill="url(#mesh)"/>
+<g transform="translate(0 512) scale(1 -1)">
+ <use xlink:href="#digits" transform="translate(589 215) scale(.94 1.12)"/>
+ <use xlink:href="#digits" transform="translate(881 209) scale(1.08 1.18)"/>
+ <g font-family="DejaVu Sans" font-weight="bold" text-anchor="middle" fill="#fff9eb">
+  <text x="589" y="197" font-size="15" letter-spacing="2.6">SUMMIT</text>
+  <text x="881" y="143" font-size="20" letter-spacing="3">HAYES</text>
+ </g>
+ <path fill="#eebd6a" d="M582 156L589 164L596 156L589 160Z"/>
+</g></svg>

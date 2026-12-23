@@ -12,6 +12,7 @@ namespace Quarterback
         readonly Transform[] players = new Transform[21];
         readonly float[] stride = new float[21];
         readonly Material uniforms;
+        readonly Material[] complexions = new Material[5];
         readonly Dictionary<string, Material> paints = new Dictionary<string, Material>();
         readonly Shader shader = Resources.Load<Shader>("Gridiron");
         readonly Transform art, ball, halo;
@@ -70,13 +71,17 @@ namespace Quarterback
             return joint;
         }
 
-        enum Part { Shirt, Trim, Helmet }
+        // Byte values match the palette in tools/athletes.py.
+        enum Part { Fixed, Shirt, Trim, Helmet, Skin, Print }
         readonly List<(Mesh mesh, bool defender, Color[] original, List<(int start,int count,Part part)> spans)> kits = new();
 
         public void SetUniforms(Match match) => SetUniforms(match?.Home, match?.Away, false);
 
         public void SetUniforms(Team offense, Team defense, bool offenseAway)
         {
+            homeKit=offense;
+            awayKit=defense;
+            reverseKit=offenseAway;
             Color Paint(string hex)
             {
                 ColorUtility.TryParseHtmlString("#"+hex,out Color color);
@@ -88,10 +93,12 @@ namespace Quarterback
                 Team team = kit.defender ? defense : offense;
                 Color primary = Paint(team.Primary), trim = Paint(team.Trim);
                 Color shirt = kit.defender != offenseAway ? Paint(White) : primary;
+                Color number = shirt.grayscale > .55f ? Paint(Navy) : Paint(White);
                 var colors = (Color[])kit.original.Clone();
                 foreach (var span in kit.spans)
                 {
-                    Color tint = span.part == Part.Helmet ? primary : span.part == Part.Trim ? trim : shirt;
+                    Color tint = span.part == Part.Print ? number :
+                        span.part == Part.Helmet ? primary : span.part == Part.Trim ? trim : shirt;
                     for (int i=span.start; i<span.start+span.count; i++) colors[i] = tint;
                 }
                 kit.mesh.colors = colors;
@@ -226,8 +233,16 @@ namespace Quarterback
             Batch(field);
             uniforms = new Material(shader);
             uniforms.SetFloat("_Surface",3);
-            BuildRigs(0,6,Blue);
-            BuildRigs(6,13,Red);
+            uniforms.SetTexture("_FaceDetail",Resources.Load<Texture2D>("FaceDetail"));
+            string[] tones = { "733E2B", "B36C46", "543128", "E4AC82", "915137" };
+            for (int j=0; j<tones.Length; j++)
+            {
+                ColorUtility.TryParseHtmlString("#"+tones[j],out Color tone);
+                complexions[j] = new Material(uniforms) { color = tone };
+            }
+            var meshes = new AthleteMeshes();
+            BuildRigs(meshes,0,6,Blue);
+            BuildRigs(meshes,6,13,Red);
             SetReplayExtras(false);
             ball = Pivot(null,"Football",Vector3.zero);
             Shape(ball,"CA5823",Vector3.zero,new Vector3(.32f,.32f,.57f),PrimitiveType.Sphere);
@@ -275,6 +290,13 @@ namespace Quarterback
         public void Align(Game game)
         {
             System.Array.Clear(stride,0,stride.Length);
+            for (int j=0; j<6; j++)
+            {
+                V snap = game.Defense.Players[j];
+                rigs[j+6].backer = Mathf.Abs(snap.X)<11 && snap.Y-game.Drive.Spot<=7;
+            }
+            SetReplayExtras(game.Rush != null);
+            PrepareRoster(false,game.Rush != null);
             if (routeMesh != null) Object.Destroy(routeMesh);
             foreach (Transform child in art) Object.Destroy(child.gameObject);
             var routes = Pivot(art,"Routes",Vector3.zero);
@@ -283,13 +305,13 @@ namespace Quarterback
             for (int i = 0; i < 5; i++)
             {
                 var points = game.Routes[i].Points;
-                for (int j = 1; j < points.Count; j++)
+                for (int j = 1; j < game.Routes[i].DiagramPointCount; j++)
                 {
                     Vector3 a = World(points[j-1],.06f+i*.021f), b = World(points[j],a.y);
                     Vector3 delta = b-a;
                     if (delta.sqrMagnitude < .001f) continue;
                     RouteStroke(routes,Ink[i],a,b);
-                    if (j == points.Count-1)
+                    if (j == game.Routes[i].DiagramPointCount-1)
                         for (int sign = -1; sign <= 1; sign += 2)
                         {
                             Vector3 tail = Quaternion.Euler(0,sign*32,0)*delta.normalized;
@@ -303,6 +325,7 @@ namespace Quarterback
         public void Show(Game game)
         {
             art.gameObject.SetActive(game.State == Phase.Ready);
+            ReadPass(game);
             ShowCenter(game);
             for (int i = 0; i < 12; i++)
             {
@@ -311,15 +334,27 @@ namespace Quarterback
                 var t = players[i];
                 float distance = Vector3.Distance(pos,t.position);
                 t.position = pos;
-                t.rotation = Quaternion.LookRotation(World(i < 5 ? game.Facing[i] : game.Defense.Backs[i-6].Facing));
+                Vector3 facing = World(i < 5 ? game.Facing[i] : game.Defense.Backs[i-6].Facing);
+                Quaternion desired = Quaternion.LookRotation(facing);
+                bool ready = game.State == Phase.Ready;
                 V velocity = i < 5 ? game.Velocities[i] : game.Defense.Backs[i-6].Velocity;
-                float pace = Mathf.Clamp01(velocity.Length()/7.6f);
-                if (game.State != Phase.Ready)
-                    stride[i] += distance * Mathf.Lerp(5.6f,2.35f,pace) *
-                        (Vector3.Dot(t.forward,World(velocity)) < 0 ? -1 : 1);
-                float cycle = stride[i]+i;
-                PosePlayer(i,cycle,pace,i == game.Throw.Target && (game.State == Phase.Flight || game.State == Phase.Run),
+                if (roster[i]!=null)
+                {
+                    LiveActor(game,i,desired,World(velocity),distance,ready);
+                    continue;
+                }
+                float angle = Vector3.SignedAngle(t.forward,facing,Vector3.up);
+                float cut = ready ? 0 : Mathf.Clamp(angle/(30+360*Time.deltaTime),-1,1);
+                t.rotation = ready ? desired : Quaternion.RotateTowards(t.rotation,desired,540*Time.deltaTime);
+                if (!ready) stride[i] += distance*Cadence(velocity.Length());
+                PosePlayer(i,stride[i]+i,World(velocity),cut,i>=6,
+                    i == game.Throw.Target && (game.State == Phase.Flight || game.State == Phase.Run),
                     game.SecondsFromArrival,World(game.QB)-pos);
+            }
+            if (game.ContestDefender>=0 && roster[game.ContestDefender+6]!=null)
+            {
+                FinishContest(game);
+                return;
             }
             bool flying = game.State == Phase.Flight;
             ball.gameObject.SetActive(flying || game.State == Phase.Run);
@@ -327,7 +362,7 @@ namespace Quarterback
             if (flying)
             {
                 ball.position = World(game.Ball,game.Height);
-                GuideCatch(game.SecondsFromArrival);
+                GuideCatch(game.SecondsFromArrival,roster[target]!=null ? .18f : .055f);
                 Vector3 travel = World(game.Ball-game.QB,game.Height-2);
                 if (travel.sqrMagnitude > .00001f)
                     ball.rotation = Quaternion.LookRotation(travel)*Quaternion.Euler(0,0,(float)game.Time*920);
@@ -349,6 +384,7 @@ namespace Quarterback
         public void ReplayActive(bool active)
         {
             SetReplayExtras(active);
+            if (active) PrepareRoster(true);
             // Restore shared actors to full height when leaving replay.
             Vector3 lineScale = active ? new Vector3(1,.94f,1) : Vector3.one;
             for (int p=1; p<22; p++)
@@ -358,8 +394,53 @@ namespace Quarterback
             ball.gameObject.SetActive(false);
         }
 
+        // Radians per yard. Integrate once per clip so seeking and slow motion
+        // reproduce the same foot contacts, including during changes of speed.
+        static float Cadence(float speed) => 1f/(.16f+.043f*speed);
+        ReplayClip strideClip;
+        Vector3 replayRelease;
+        float[,] replayStride;
+
+        void PrepareStrides(ReplayClip clip)
+        {
+            strideClip = clip;
+            replayStride = new float[22,clip.times.Length];
+            for (int p=0; p<22; p++)
+                for (int j=1; j<clip.times.Length; j++)
+                {
+                    float a = clip.times[j-1], b = clip.times[j];
+                    float distance = V.Distance(clip.At(p,a),clip.At(p,b));
+                    replayStride[p,j] = replayStride[p,j-1]+distance*Cadence(distance/(b-a));
+                }
+        }
+
         public void Replay(ReplayClip clip, float time, int viewer)
         {
+            if (clip != strideClip || lastViewer!=viewer)
+            {
+                PrepareStrides(clip);
+                lastViewer=viewer;
+                for (int p=0;p<22;p++)
+                {
+                    if (p==viewer) continue;
+                    int slot=ReplaySlot(p==0 ? viewer : p);
+                    rigs[slot].backer=p>10 && Mathf.Abs(clip.At(p,0).X)<11 && clip.At(p,0).Y-clip.At(6,0).Y<=7;
+                    Outfit(slot,p>10,ReplayLineman(p),p==0,p>0 && p<=5 && clip.At(p,0).Y<clip.At(6,0).Y-2);
+                }
+                // Sample the exact hand position at release once, even if a
+                // scrub skips directly into the middle of the ball flight.
+                replayRelease=World(clip.At(0,clip.release),2.1f)+new Vector3(.32f,0,.45f);
+                if (viewer!=0 && roster[ReplaySlot(viewer)]!=null)
+                {
+                    int qbSlot=ReplaySlot(viewer);
+                    players[qbSlot].SetPositionAndRotation(World(clip.At(0,clip.release)),Quaternion.identity);
+                    ReplayActor(clip,0,qbSlot,clip.release,Vector3.zero,0,0);
+                    replayRelease=roster[qbSlot].ThrowGrip;
+                }
+            }
+            int hi = System.Array.BinarySearch(clip.times,time);
+            hi = Mathf.Clamp(hi<0 ? ~hi : hi,1,clip.times.Length-1);
+            float u = Mathf.InverseLerp(clip.times[hi-1],clip.times[hi],time);
             for (int p=0; p<22; p++)
             {
                 if (p == viewer) continue;
@@ -373,8 +454,26 @@ namespace Quarterback
                     ReplayBlock(clip,p,time,forward);
                     continue;
                 }
-                players[i].rotation = Quaternion.LookRotation(p == 0 || v.LengthSquared()<.25f ? forward : World(v));
-                PosePlayer(i,time*16+i,Mathf.Clamp01(v.Length()/7.6f),p==clip.target,
+                bool defender = p>10;
+                V snap = clip.At(p,0);
+                rigs[i].backer = defender && Mathf.Abs(snap.X)<11 && snap.Y-clip.At(6,0).Y<=7;
+                Vector3 travel = World(v);
+                Vector3 read = World(clip.At(0,time))-players[i].position;
+                if (defender && read.sqrMagnitude>.01f) forward = read.normalized;
+                float open = defender ? Mathf.SmoothStep(0,1,(v.Length()-2.8f)/2.8f)
+                                      : Mathf.SmoothStep(0,1,(v.Length()-.25f)/1.4f);
+                if (p==0) open = 0;
+                float yaw = Vector3.SignedAngle(forward,travel,Vector3.up);
+                players[i].rotation = Quaternion.AngleAxis(open*yaw,Vector3.up)*Quaternion.LookRotation(forward);
+                Vector3 ahead = World(clip.At(p,time+.18f)-clip.At(p,time));
+                float cut = Mathf.Clamp(Vector3.SignedAngle(travel,ahead,Vector3.up)/35,-1,1)*open;
+                float cycle = Mathf.Lerp(replayStride[p,hi-1],replayStride[p,hi],u)+p;
+                if (roster[i]!=null)
+                {
+                    ReplayActor(clip,p,i,time,travel,cycle,cut);
+                    continue;
+                }
+                PosePlayer(i,cycle,travel,cut,defender,p==clip.target,
                     time-clip.caught,World(clip.At(0,clip.release))-players[i].position);
             }
             bool firstPersonCatch = viewer == clip.target;
@@ -383,6 +482,13 @@ namespace Quarterback
             if (!visible) return;
             if (time < clip.release)
             {
+                var passer=roster[ReplaySlot(viewer)];
+                if (passer!=null)
+                {
+                    ball.position=passer.ThrowGrip;
+                    ball.rotation=passer.Root.rotation*Quaternion.Euler(35,0,0);
+                    return;
+                }
                 float windup = Mathf.SmoothStep(0,1,1+(time-clip.release)/.25f);
                 ball.position = World(clip.At(0,time),Mathf.Lerp(1.35f,2.1f,windup))
                     + new Vector3(Mathf.Lerp(.15f,.32f,windup),0,.45f);
@@ -395,13 +501,13 @@ namespace Quarterback
                 return;
             }
             float duration = clip.caught-clip.release;
-            float u = (time-clip.release)/duration;
-            Vector3 start = World(clip.At(0,clip.release),2.1f)+new Vector3(.32f,0,.45f);
+            float flight = (time-clip.release)/duration;
+            Vector3 start = replayRelease;
             Vector3 end = World(clip.At(clip.target,clip.caught),1.4f);
             float rise = 5.36f*duration*duration;
-            ball.position = Vector3.Lerp(start,end,u)+Vector3.up*(rise*u*(1-u));
-            if (!firstPersonCatch) GuideCatch(time-clip.caught);
-            ball.rotation = Quaternion.LookRotation(end-start+Vector3.up*(rise*(1-2*u))) *
+            ball.position = Vector3.Lerp(start,end,flight)+Vector3.up*(rise*flight*(1-flight));
+            if (!firstPersonCatch) GuideCatch(time-clip.caught,roster[ReplaySlot(clip.target)]!=null ? .18f : .055f);
+            ball.rotation = Quaternion.LookRotation(end-start+Vector3.up*(rise*(1-2*flight))) *
                             Quaternion.Euler(0,0,time*920);
         }
     }
