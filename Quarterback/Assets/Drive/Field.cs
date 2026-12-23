@@ -304,13 +304,13 @@ namespace Quarterback
             for (int i = 0; i < 5; i++)
             {
                 var points = game.Routes[i].Points;
-                for (int j = 1; j < points.Count; j++)
+                for (int j = 1; j < game.Routes[i].DiagramPointCount; j++)
                 {
                     Vector3 a = World(points[j-1],.06f+i*.021f), b = World(points[j],a.y);
                     Vector3 delta = b-a;
                     if (delta.sqrMagnitude < .001f) continue;
                     RouteStroke(routes,Ink[i],a,b);
-                    if (j == points.Count-1)
+                    if (j == game.Routes[i].DiagramPointCount-1)
                         for (int sign = -1; sign <= 1; sign += 2)
                         {
                             Vector3 tail = Quaternion.Euler(0,sign*32,0)*delta.normalized;

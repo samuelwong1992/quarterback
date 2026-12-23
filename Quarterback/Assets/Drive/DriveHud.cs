@@ -278,11 +278,11 @@ namespace Quarterback
             {
                 var points = routes[j].Points;
                 Vector2 a = Map(points[0]);
-                for (int k = 1; k < points.Count; k++)
+                for (int k = 1; k < routes[j].DiagramPointCount; k++)
                 {
                     Vector2 b = Map(points[k]);
                     Stroke(a,b,colors[j],3);
-                    if (k == points.Count-1)
+                    if (k == routes[j].DiagramPointCount-1)
                     {
                         Vector2 d = (b-a).normalized*resolution;
                         Vector2 wing = new Vector2(-d.y,d.x)*4;
