@@ -42,7 +42,9 @@ namespace Quarterback
         Rect safe;
         float scale, width;
         const float H = 540;
-        const float EyeHeight = 1.94f; // Field units are yards. Approximate standing eye level of 1.77 m.
+        // Field units are yards. The QB reads the pocket with knees slightly bent.
+        const float QuarterbackEyeHeight = 1.80f; // 1.65 m
+        const float ReceiverEyeHeight = 1.94f; // 1.77 m
         float Mid => width / 2;
         bool right, motion, calibrate;
         AttitudeSensor sensor;
@@ -399,7 +401,7 @@ namespace Quarterback
                 {
                     if (!Card(slot).Contains(p)) continue;
                     game.Select(PlayPicker.PlayAt(slot));
-                    transform.position = Field.World(game.QB,EyeHeight);
+                    transform.position = Field.World(game.QB,QuarterbackEyeHeight);
                     ResetView();
                     field.Align(game);
                     break;
