@@ -158,8 +158,6 @@ namespace Quarterback
         {
             Application.targetFrameRate = 60;
             game.Eleven = PlayerPrefs.GetInt("Eleven") == 1;
-            career = PlayerPrefs.HasKey(CareerKey)
-                ? JsonUtility.FromJson<Career>(PlayerPrefs.GetString(CareerKey)) : new Career();
             LoadModeArt();
             view = GetComponent<Camera>();
             view.clearFlags = CameraClearFlags.Skybox;
@@ -307,7 +305,7 @@ namespace Quarterback
             // Use the visibility from the last rendered frame for the initial press.
             // Process transitions in event order before advancing to the frame boundary.
             Phase shown = game.State;
-            game.TickMatch(Time.unscaledDeltaTime);
+            if (!confirmingQuit) game.TickMatch(Time.unscaledDeltaTime);
             RecordFinal();
             if (game.State != shown)
             {
@@ -343,6 +341,7 @@ namespace Quarterback
             {
                 Look();
                 game.AdvanceTo(Time.realtimeSinceStartupAsDouble);
+                if (game.State==Phase.Playbook) return; // Overtime reset the participants.
                 transform.position = Field.World(game.QB,QuarterbackEyeHeight);
                 Project();
                 field.Show(game);
@@ -353,6 +352,16 @@ namespace Quarterback
         void Pointer(Phase shown, double timestamp, int id, Vector2 screen, bool down, bool up, bool canceled = false)
         {
             Vector2 p = GuiPoint(screen);
+            if (confirmingQuit)
+            {
+                if (down && ResumeGame.Contains(p)) confirmingQuit=false;
+                else if (down && DiscardGame.Contains(p))
+                {
+                    confirmingQuit=false;
+                    ReturnToHub();
+                }
+                return;
+            }
             if (shown == Phase.Teams)
             {
                 if (down && game.State == shown) TeamInput(p);
@@ -401,6 +410,12 @@ namespace Quarterback
                 && HomeButton.Contains(p))
             {
                 picker.Cancel();
+                if (inCareer)
+                {
+                    if (shown==Phase.Playbook) confirmingQuit=true;
+                    else ReturnToHub();
+                    return;
+                }
                 if (game.Match != null) field.SetUniforms(null);
                 inCareer = false;
                 game.Home();
@@ -460,9 +475,7 @@ namespace Quarterback
                     if (game.State == Phase.Resolution) game.Continue();
                     else if (game.Match != null && inCareer)
                     {
-                        field.SetUniforms(null);
-                        game.Home();
-                        OpenCareer();
+                        ReturnToHub();
                     }
                     else if (game.Match != null) BeginMatch();
                     else { picker.Scroll(-picker.Offset); game.Start(); }

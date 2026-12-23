@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Numerics;
 
@@ -55,29 +56,101 @@ namespace Quarterback
             game.Advance(.4);
             Check(game.State == Phase.Flight,"throw beats sack");
 
-            var career = new Career { TeamIndex = 7 };
-            var schedule = new System.Collections.Generic.HashSet<int>();
-            for (int i=0; i<10; i++)
+            for (int style=0; style<Career.Styles.Length; style++)
             {
-                Check(!career.Finished && career.Opponent != 7 && schedule.Add(career.Opponent),"schedule");
-                var match = new Match(Team.All[7],Team.All[career.Opponent]) { Touchdowns = 2, Yards = 200 };
-                career.Record(match);
+                var player=new Career { LeftHanded=style%2==0 };
+                player.SetStyle(style);
+                player.Sign(style);
+                for (int kind=0; kind<3; kind++)
+                {
+                    var session=new Game(782+kind) { Eleven=kind!=0 };
+                    session.ChooseTeams();
+                    session.StartMatch(Team.All[style],Team.All[player.Opponent],player);
+                    session.Select(7,Coverage.One);
+                    Check(session.Throw.Delay==player.Windup,"release profile");
+                    Check((session.Read!="")== (player.Skills[6]>=75),"pre-snap read");
+                    session.Snap();
+                    session.Advance(1.2);
+                    session.Throw.Press(2,1,session.Time,true);
+                    if (kind!=2) session.Throw.Lift(1);
+                    if (kind==1) session.Throw.Press(2,2,session.Time+.1,true);
+                    session.AdvanceTo(session.Throw.Release);
+                    Check((int)session.Kind==kind && session.State==Phase.Flight,"career gesture");
+                    session.Advance(25);
+                    Check(session.State==Phase.Resolution && session.QB.Y==14,"stationary after drop");
+                    Check(session.Match.Receptions.Sum()==session.Drive.Completions,"catch accounting");
+                    Check(player.Games==0 && player.Total.Attempts==0,"no in-game progress");
+                }
             }
-            Check(career.Finished && career.Titles == 1 && career.Yards == 2000,"title");
-            career.NextSeason();
-            Check(career.Week == 0 && career.Season == 2 && career.Touchdowns == 20,"offseason");
-            for (int i=0; i<8; i++) career.Record(new Match(Team.All[7],Team.All[career.Opponent]));
-            Check(career.Finished && career.Ties == 8 && career.Titles == 1,"missed postseason");
+
+            for (int seed=0; seed<32; seed++)
+            {
+                var career = new Career { Style=seed%6, Season=seed+1 };
+                career.Sign(seed);
+                var league=career.League;
+                Check(league.Schedule.Count==272,"regular fixtures");
+                for (int team=0; team<32; team++)
+                {
+                    var games=league.Schedule.Where(f=>f.Has(team)).ToArray();
+                    Check(games.Length==17 && games.Select(f=>f.Week).Distinct().Count()==17,"unique weeks");
+                    Check(games.Select(f=>f.Other(team)).Distinct().Count()==14,"opponent rotation");
+                    Check(games.Count(f=>f.Host==team) is 8 or 9,"home balance");
+                    Check(games.Count(f=>League.Division(f.Other(team))==League.Division(team))==6,"division series");
+                }
+                while (!career.Finished)
+                {
+                    var fixture=new Game(seed);
+                    fixture.ChooseTeams();
+                    fixture.StartMatch(Team.All[seed],Team.All[career.Opponent],career);
+                    var m=fixture.Match;
+                    fixture.TickMatch(Match.Duration);
+                    Check(!career.Record(m) && m.Remaining==Match.Duration,"no idle XP");
+                    fixture.Select(0);
+                    fixture.TickMatch(Match.Duration);
+                    Check(m.Remaining==Match.Duration,"opening read untimed");
+                    fixture.Snap();
+                    if (league.Week>18)
+                    {
+                        fixture.TickMatch(Match.Duration);
+                        Check(!career.Record(m),"zero clock still has live snap");
+                        fixture.Advance(6);
+                        Check(m.Overtime==1 && fixture.State==Phase.Playbook,"playoff overtime");
+                        fixture.Select(0);
+                        fixture.Snap();
+                    }
+                    if (seed%2==0) m.Touchdowns=6;
+                    else m.AwayTouchdowns=4;
+                    m.Yards=220;
+                    m.Receptions[0]=4;
+                    fixture.TickMatch(Match.Duration);
+                    fixture.Advance(6);
+                    Check(career.Record(m) && !career.Record(m),"record once");
+                    Check(career.Games<=21,"bounded playoffs");
+                }
+                Check(league.Schedule.Count==285 && league.Schedule.All(f=>f.Played),"complete postseason");
+                Check(league.Seeds.Count(x=>x!=0)==14 && league.Table.All(t=>t.Played==17),"playoff field");
+                Check(career.Titles==(seed%2==0 ? 1 : 0) && career.History.Count==1,"championship");
+                Check(career.Total.Yards==career.Games*220 && career.RecordRow.Pass.Yards==3740,"stat split");
+                int old=career.Skills[4];
+                Check(career.Upgrade(4) && career.Skills[4]==old+1,"upgrade");
+                career.NextSeason(seed);
+                Check(career.Season==seed+2 && career.GameLog.Count==0 && (career.Chemistry[0]>0)==(seed%5!=0),"offseason");
+            }
 
             for (int seed=0; seed<100; seed++)
             {
-                var match = new Match(Team.All[seed%32],Team.All[(seed+1)%32]);
-                match.Tick(Match.Duration-(seed+1));
-                match.EndDrive(new Series(),true,new Random(seed));
+                var fixture = new Game(seed);
+                fixture.ChooseTeams();
+                fixture.StartMatch(Team.All[seed%32],Team.All[(seed+1)%32]);
+                fixture.TickMatch(Match.Duration-(seed+1));
+                fixture.Drive.Resolve(Outcome.Tackle,70);
+                for (int i=0;i<3;i++) fixture.Drive.Resolve(Outcome.Drop);
+                fixture.Kick();
+                var match=fixture.Match;
                 double time = match.Remaining;
                 for (int tick=0; tick<81 && match.Watching; tick++)
                 {
-                    match.Tick(.1);
+                    fixture.TickMatch(.1);
                     Check(match.Remaining <= time && match.Remaining >= 0,"clock monotonic");
                     time = match.Remaining;
                 }

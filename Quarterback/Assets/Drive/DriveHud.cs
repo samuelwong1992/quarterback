@@ -319,6 +319,7 @@ namespace Quarterback
             {
                 Label(new Rect(125,4,190,44),MatchScore(),16,Color.white);
                 if (game.CanKick) Box(KickButton,"KICK  +3",17,Accent,Navy);
+                else if (inCareer && !game.Match.Started) Label(KickButton,"PRE-SNAP",14,Ice);
                 Label(new Rect(width-250,4,248,44),Situation(),16,Accent);
             }
             for (int i = 0; i < PlayPicker.Columns; i++)
@@ -424,7 +425,7 @@ namespace Quarterback
                 DriveSummary(reason,tint);
                 return;
             }
-            string title = new[]{"SACK","DROPPED","BATTED DOWN","INTERCEPTION","TACKLED","OUT OF BOUNDS","SAFETY","TOUCHDOWN"}[(int)s.Last];
+            string title = new[]{"SACK","DROPPED","BATTED DOWN","INTERCEPTION","TACKLED","OUT OF BOUNDS","SAFETY","TOUCHDOWN","OFF TARGET"}[(int)s.Last];
             string detail = s.Over ? (reason == title ? "DRIVE COMPLETE" : reason) : Situation();
             if (s.Gain != 0) detail = s.Gain.ToString("+0.#;-0.#")+" YD    /    "+detail;
             Fill(new Rect(Mid-266,114,532,208),Navy);
@@ -471,6 +472,8 @@ namespace Quarterback
             if (ready)
             {
                 Box(new Rect(Mid-155,68,310,43),Situation(),21,Navy,Color.white);
+                if (!string.IsNullOrEmpty(game.Read))
+                    Box(new Rect(Mid-96,150,192,30),game.Read,16,Navy,Ice);
                 Rounded(Snap,Accent,12);
                 Heading(Snap,"SNAP",34,Navy);
             }
@@ -481,7 +484,7 @@ namespace Quarterback
                 Box(new Rect(Mid-58,8,116,52),left.ToString("0.00"),29,Navy,timer);
                 Fill(new Rect(Mid-58,8,116*left/(float)game.Throw.Limit,4),timer);
                 if (target >= 0)
-                    Fill(new Rect(Mid-58,60,116*(float)(1-(game.Throw.Release-game.Time)/Gesture.Windup),5),colors[target]);
+                    Fill(new Rect(Mid-58,60,116*(float)(1-(game.Throw.Release-game.Time)/game.Throw.Delay),5),colors[target]);
             }
             if (target >= 0 && !live)
                 Box(new Rect(Mid-92,70,184,40),"#"+(target+1)+"   "+(game.State == Phase.Run ? "CAUGHT" : game.Kind.ToString().ToUpperInvariant()),19,Navy,colors[target]);
@@ -521,7 +524,8 @@ namespace Quarterback
             else if (game.State == Phase.Result || game.State == Phase.Resolution)
                 Fill(screen,new Color(.02f,.04f,.09f,.72f));
 
-            if (game.State == Phase.Menu) MainMenu();
+            if (confirmingQuit) ConfirmQuitScreen();
+            else if (game.State == Phase.Menu) MainMenu();
             else if (game.State == Phase.LiveIt) ReplayHud();
             else if (OnField) Hud();
             else if (game.State == Phase.Teams) TeamSelect();

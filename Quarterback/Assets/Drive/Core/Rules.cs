@@ -3,7 +3,7 @@ using System;
 namespace Quarterback
 {
     public enum Phase { Menu, Playbook, Ready, Live, Flight, Run, Resolution, Result, LiveIt, Teams }
-    public enum Outcome { Sack, Drop, Batted, Interception, Tackle, Sideline, Safety, Touchdown }
+    public enum Outcome { Sack, Drop, Batted, Interception, Tackle, Sideline, Safety, Touchdown, OffTarget }
     public enum Pass { Lob, Touch, Bullet }
 
     public sealed class Series
@@ -72,7 +72,12 @@ namespace Quarterback
         public int Target { get; private set; } = -1;
         public double Release { get; private set; } = double.PositiveInfinity;
         public double Limit { get; }
-        public Gesture(double limit = Clock) => Limit = limit;
+        public double Delay { get; }
+        public Gesture(double limit = Clock,double delay = Windup)
+        {
+            Limit=limit;
+            Delay=delay;
+        }
         public double Deadline => Math.Min(Limit, Release);
         public bool Sack => Release > Limit;
         public Pass Type => twice ? Pass.Touch : held ? Pass.Bullet : Pass.Lob;
@@ -85,7 +90,7 @@ namespace Quarterback
             if (Target < 0 && visible)
             {
                 Target = receiver;
-                Release = time + Windup;
+                Release = time + Delay;
                 // Subtracting absolute event timestamps can move a tie by a few nanoseconds.
                 if (Math.Abs(Release - Limit) < 1e-8) Release = Limit;
                 held = true;
