@@ -8,6 +8,21 @@ namespace Quarterback
     public sealed class Match
     {
         public readonly Team Home, Away;
+        public readonly Career Career;
+        public readonly int Week, Season;
+        public readonly int[] Receptions = new int[5];
+        public readonly Passing OpponentLine = new Passing();
+        public int Overtime { get; private set; }
+        public bool Started { get; internal set; }
+        public bool Finalized { get; internal set; }
+        internal bool ExtendTie()
+        {
+            if (Week<=18 || Remaining>0 || Score!=AwayScore || Watching) return false;
+            Started=false;
+            Overtime++;
+            Remaining=120;
+            return true;
+        }
         public const int Duration = 600;
         public double Remaining { get; private set; } = Duration;
         public int Touchdowns, FieldGoals, Picks, Drives;
@@ -21,11 +36,14 @@ namespace Quarterback
         public bool Kicked { get; private set; }
         public string Result => Score == AwayScore ? "TIE" : Score > AwayScore ? "VICTORY" : "DEFEAT";
 
-        public Match(Team home, Team away)
+        public Match(Team home, Team away, Career career = null)
         {
             if (home == away || home == null || away == null) throw new ArgumentException();
-            Home = home;
-            Away = away;
+            Career=career;
+            Week=career?.League.Week ?? 0;
+            Season=career?.Season ?? 0;
+            Home = career==null ? home : career.Club(Array.IndexOf(Team.All,home));
+            Away = career==null ? away : career.Club(Array.IndexOf(Team.All,away));
         }
 
         internal void BeginDrive() => Kicked = false;
@@ -122,8 +140,10 @@ namespace Quarterback
                 int i = random.Next(5);
                 Ratings wr = Away.Receivers[i], db = Home.Backs[i];
                 int roll = random.Next(100);
+                OpponentLine.Attempts++;
                 if (roll < 3)
                 {
+                    OpponentLine.Picks++;
                     pending = Reply.Interception;
                     nextSpot = 100-Math.Min(99,spot+random.Next(2,18));
                     Add("Intercepted by "+Home.Defense[i].Substring(Home.Defense[i].IndexOf(' ')+1));
@@ -132,6 +152,8 @@ namespace Quarterback
                 int gain = 0;
                 if (roll < 9+(Home.Rush-Away.Protection)/6)
                 {
+                    OpponentLine.Sacks++;
+                    OpponentLine.Attempts--;
                     gain = -Math.Min(spot-1,random.Next(2,8));
                     Add($"Sack for {gain} yards");
                 }
@@ -139,6 +161,10 @@ namespace Quarterback
                 else
                 {
                     gain = Math.Clamp(random.Next(3,18)+(wr.Speed-db.Speed+wr.Acceleration-db.Acceleration)/6,1,100-spot);
+                    OpponentLine.Completions++;
+                    OpponentLine.Yards+=gain;
+                    OpponentLine.Longest=Math.Max(OpponentLine.Longest,gain);
+                    if (spot+gain==100) OpponentLine.Touchdowns++;
                     Add($"Pass to {Away.Offense[i].Substring(3)}  +{gain} yd"+(spot+gain == 100 ? "   TD +7" : ""));
                 }
                 spot += gain;

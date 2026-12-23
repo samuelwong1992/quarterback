@@ -98,7 +98,8 @@ namespace Quarterback
         {
             picker.Cancel();
             picker.Scroll(-picker.Offset);
-            game.StartMatch(Team.All[homeIndex],Team.All[awayIndex]);
+            if (inCareer) game.Eleven=career.Eleven;
+            game.StartMatch(Team.All[homeIndex],Team.All[awayIndex],inCareer ? career : null);
             field.SetUniforms(game.Match);
         }
 
@@ -131,7 +132,7 @@ namespace Quarterback
             Rect name = TeamName(away);
             Fill(name,Navy);
             FitTitle(new Rect(name.x,94,name.width,37),team.Name.ToUpperInvariant(),23,Color.white);
-            Label(new Rect(name.x,127,name.width,22),inCareer && career.TeamIndex >= 0 ? "SIGNED" : "ALL TEAMS",12,ink);
+            Label(new Rect(name.x,127,name.width,22),inCareer ? (career.TeamIndex == selectedTeam ? "SIGNED" : team.Code) : "ALL TEAMS",12,ink);
             // Jersey swatch uses the same shirt, helmet and pants as the field.
             float x = r.x+12;
             Fill(new Rect(x,161,58,66),Muted);
@@ -193,7 +194,7 @@ namespace Quarterback
         {
             Match m = game.Match;
             int t = Mathf.CeilToInt((float)m.Remaining);
-            return $"{m.Home.Code} {m.Score}   {t/60}:{t%60:00}   {m.Away.Code} {m.AwayScore}";
+            return (m.Overtime>0 ? "OT " : "")+$"{m.Home.Code} {m.Score}   {t/60}:{t%60:00}   {m.Away.Code} {m.AwayScore}";
         }
 
         void DriveRecap()
@@ -256,7 +257,7 @@ namespace Quarterback
             Cell(9,"OPPONENT TD",m.AwayTouchdowns.ToString());
             Cell(10,"OPPONENT FG",m.AwayFieldGoals.ToString());
             Cell(11,"TAKEAWAYS",m.AwayPicks.ToString());
-            Box(Action,inCareer ? "CAREER" : "REMATCH",22,Accent,Navy);
+            Box(Action,inCareer ? $"CAREER   +{career.LastXP} XP" : "REMATCH",22,Accent,Navy);
         }
     }
 }

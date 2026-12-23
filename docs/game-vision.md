@@ -24,7 +24,7 @@ The roster in `Core/Teams.cs` gives each of the 32 parody teams five all-time re
 
 A touchdown scores seven. A fourth down within 30 yards of the goal allows an automatic three-point field goal. Opponent possessions advance play by play over four to eight seconds of playback. Each play consumes game time and the opponent needs enough time to finish a play. A user snap in progress at zero finishes before the final score. Equal scores stand as a tie.
 
-Career tracks one quarterback through eight-game seasons with a five-win playoff threshold, a semifinal and a championship. Postseason ties eliminate the player. The game saves completed results and career totals locally.
+[Career](career.md) lets you create a stationary pocket passer, select your club and play every scheduled game. Each 17-game regular season includes one bye. Seven teams per conference qualify. Postseason ties go to overtime. Only the player decides when to retire. Quitting an unfinished game leaves the fixture at kickoff.
 
 ## Play loop
 
@@ -40,7 +40,7 @@ The quarterback drops back three yards over 1.15 seconds after the snap and stop
 
 ## Screens and HUD
 
-- The main menu offers Quick Play for an 80-yard drive, Live It for first-person replays Play Game for team matches and Career for season play. The drive summary shows passing and yardage stats with Play Again and Menu controls.
+- The main menu offers Quick Play for an 80-yard drive, Live It for first-person replays, Play Game for team matches and Career for season play. The drive summary shows passing and yardage stats with Play Again and Menu controls.
 - The initial version is offline and single-player, with no account or login. No tutorial or audio is required initially; both can be added later.
 - Support landscape layouts on both iPhone and iPad. Android is a potential future platform, not a first-version deliverable; avoid unnecessary platform lock-in.
 - Before the snap, show down and distance, field position, a first-down marker on the field, and receiver indicators, alongside the route art and necessary controls.

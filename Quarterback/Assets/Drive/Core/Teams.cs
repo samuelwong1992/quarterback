@@ -50,6 +50,42 @@ namespace Quarterback
             Grade(Backs);
         }
 
+        // Each offseason one receiving role and one DB role change clubs.
+        // An odd stride permutes all 32 teams without duplicating a player.
+        public static Team ForSeason(int id,int year)
+        {
+            if (year<=1) return All[id];
+            return new Team(id,year);
+        }
+
+        Team(int id,int year)
+        {
+            Team basis=All[id];
+            Code=basis.Code;
+            Name=basis.Name;
+            Primary=basis.Primary;
+            Trim=basis.Trim;
+            Offense=new string[5];
+            Defense=new string[5];
+            int moves=year-1;
+            var form=new System.Random(unchecked(id*437+year*7919));
+            int Vary(int value,int cap=4) => System.Math.Clamp(value+form.Next(-cap,cap+1),60,99);
+            Protection=Vary(basis.Protection,9);
+            Rush=Vary(basis.Rush,9);
+            Ratings Adjust(Ratings r) => new Ratings(Vary(r.Speed),Vary(r.Acceleration),Vary(r.Agility));
+            for (int i=0;i<5;i++)
+            {
+                int turns=moves/5+(i<moves%5 ? 1 : 0);
+                var receiver=All[(id+turns*(3+i*2))&31];
+                var back=All[(id+turns*(11+i*2))&31];
+                Offense[i]=receiver.Offense[i];
+                Defense[i]=back.Defense[i];
+                Receivers[i]=Adjust(receiver.Receivers[i]);
+                Backs[i]=Adjust(back.Backs[i]);
+            }
+            Backs[5]=Adjust(basis.Backs[5]);
+        }
+
         // All-time lineups. The offensive order matches the five passing buttons.
         public static readonly Team[] All =
         {

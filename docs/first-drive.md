@@ -30,7 +30,7 @@ Tap **7 v 7** or **11 v 11** on the main menu to switch formats. The preference 
 
 In team selection, SPD controls speed, ACC controls acceleration and AGI controls cuts and changes of direction. OL and DL are pass protection and pass rush grades. These are fictional ratings. Quick Play uses randomly varied athletic profiles and neutral line grades.
 
-Choose **Career**, select a team and tap **Sign & Play**. Five wins in eight games qualify you for a semifinal. Win both postseason games to earn a title. Regular-season ties count separately and a postseason tie eliminates your team. After a season, choose **Next Season** for another schedule. Career totals and the signed team persist locally. Quitting an unfinished game leaves the same week available to replay.
+Open **Career**, select an empty slot and create a quarterback. Choose your format, preview a team and sign. Play all 17 fixtures yourself. Games save at the final whistle. Quitting before the final whistle leaves that fixture unplayed. See the [Career guide](career.md) for playoffs, upgrades, saves and verification.
 
 ## Drive stats
 

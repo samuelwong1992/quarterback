@@ -3,6 +3,8 @@ using System.Linq;
 using System.Numerics;
 using Quarterback;
 
+if (args.Length > 0 && args[0] == "--career") { CareerChecks.Run(); return; }
+
 if (args.Length == 0 || args[0] != "--measure")
 {
     ReplayChecks.Run();

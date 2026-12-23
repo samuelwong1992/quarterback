@@ -75,7 +75,7 @@ namespace Quarterback
         enum Part { Fixed, Shirt, Trim, Helmet, Skin, Print }
         readonly List<(Mesh mesh, bool defender, Color[] original, List<(int start,int count,Part part)> spans)> kits = new();
 
-        public void SetUniforms(Match match) => SetUniforms(match?.Home, match?.Away, false);
+        public void SetUniforms(Match match) => SetUniforms(match?.Home, match?.Away, match?.Career?.Road == true);
 
         public void SetUniforms(Team offense, Team defense, bool offenseAway)
         {

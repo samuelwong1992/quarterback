@@ -36,7 +36,7 @@ namespace Quarterback
         public Pass Kind { get; private set; }
         readonly Random random, physics;
         readonly Movement[] runners = new Movement[5];
-        V landing;
+        V landing, origin;
         double simulated, arrival;
         public float SecondsFromArrival => (float)(Time - arrival);
         float arc;
@@ -66,24 +66,39 @@ namespace Quarterback
             if (State == Phase.Menu) State = Phase.Teams;
         }
 
-        public void StartMatch(Team home, Team away)
+        public void StartMatch(Team home, Team away, Career career = null)
         {
             if (State != Phase.Teams && !(State == Phase.Result && Match != null)) return;
             if (Match == null) savedDrive = Drive;
-            Match = new Match(home,away);
+            Match = new Match(home,away,career);
             Start();
         }
 
         public void TickMatch(double seconds)
         {
             if (Match == null || State == Phase.Result || seconds <= 0) return;
+            if (Match.Career!=null && !Match.Started) return;
             if (BetweenDrives && !Match.Watching) return;
             Match.Tick(seconds);
             if (Match.Watching) return;
             if (Match.Remaining > 0 || State == Phase.Live || State == Phase.Flight || State == Phase.Run)
                 return;
             if (!BetweenDrives) Match.Record(Drive);
-            State = Phase.Result;
+            EndPeriod();
+        }
+
+        void EndPeriod()
+        {
+            if (Match.ExtendTie())
+            {
+                Match.BeginDrive();
+                StartDrive(20);
+            }
+            else
+            {
+                Match.Finalized=true;
+                State=Phase.Result;
+            }
         }
 
         public void Kick()
@@ -130,6 +145,7 @@ namespace Quarterback
             State = Phase.Playbook;
         }
 
+        public string Read { get; private set; }
         public void Select(int play, Coverage? shell = null)
         {
             float spot = Drive.Spot;
@@ -137,7 +153,11 @@ namespace Quarterback
             for (int i = 0; i < runners.Length; i++)
                 runners[i] = receiver ?? Match?.Home.Receivers[i].Profile(false) ?? Movement.Receiver.Roll(physics);
             Routes = Playbook.Build(play, spot, i => runners[i]);
-            Defense = new Defense(shell ?? (Coverage)random.Next(6), spot,
+            Coverage look = shell ?? (Coverage)random.Next(6);
+            int awareness = Match?.Career?.Skills[6] ?? 0;
+            Read = awareness >= 85 ? "COVER "+look.ToString().ToUpperInvariant() :
+                awareness >= 75 ? ((int)look<=(int)Coverage.One ? "MAN" : "ZONE") : "";
+            Defense = new Defense(look, spot,
                 coverage ?? Movement.Coverage, coverage == null ? physics : null, coverage == null ? Match?.Away.Backs : null);
             for (int i = 0; i < 5; i++)
             {
@@ -148,7 +168,7 @@ namespace Quarterback
             Rush = Eleven ? new PassRush(physics,Match?.Home.Protection ?? 82,Match?.Away.Rush ?? 82) : null;
             Height = 2;
             ContestDefender = -1;
-            Throw = new Gesture(Rush?.Contact ?? Gesture.Clock);
+            Throw = new Gesture(Rush?.Contact ?? Gesture.Clock,Match?.Career?.Windup ?? Gesture.Windup);
             for (int i = 0; i < closest.Length; i++) closest[i] = float.PositiveInfinity;
             simulated = Time = 0;
             State = Phase.Ready;
@@ -159,6 +179,7 @@ namespace Quarterback
         public void Snap(double timestamp = 0)
         {
             if (State != Phase.Ready) return;
+            if (Match!=null) Match.Started=true;
             snappedAt = timestamp;
             State = Phase.Live;
         }
@@ -182,12 +203,14 @@ namespace Quarterback
 
         void Finish(Outcome outcome, float spot = 0)
         {
+            if (Match!=null && (outcome==Outcome.Tackle || outcome==Outcome.Sideline))
+                Match.Receptions[Throw.Target]++;
             Drive.Resolve(outcome, spot, landing.Y);
             if (Drive.Over) Match?.EndDrive(Drive,false,random,Ball.Y);
             if (Match?.Remaining == 0)
             {
                 if (!Drive.Over) Match.Record(Drive);
-                State = Phase.Result;
+                EndPeriod();
                 return;
             }
             State = Phase.Resolution;
@@ -203,6 +226,13 @@ namespace Quarterback
         {
             Kind = Throw.Type;
             float speed = Kind == Pass.Bullet ? 35 : Kind == Pass.Touch ? 25 : 18;
+            Career qb = Match?.Career;
+            origin=QB;
+            if (qb!=null)
+            {
+                speed*=qb.Velocity;
+                origin.X+=qb.LeftHanded ? -.32f : .32f;
+            }
             Route route = Routes[Throw.Target];
             // Find where the expanding travel radius intersects the route, even across cuts.
             // Even the far corner from a QB backed up at -6 is within this radius.
@@ -211,12 +241,24 @@ namespace Quarterback
             {
                 float mid = (lo + hi) / 2;
                 V point = route.At((float)simulated + mid);
-                if (V.Distance(QB, point) > speed * mid) lo = mid;
+                if (V.Distance(origin, point) > speed * mid) lo = mid;
                 else hi = mid;
             }
             landing = route.At((float)simulated + hi);
             arrival = simulated + hi;
             arc = Math.Min(1, hi) * (Kind == Pass.Bullet ? .65f : Kind == Pass.Touch ? 3 : 7);
+            if (qb!=null)
+            {
+                if (Kind==Pass.Touch) arc*=1+(qb.Skills[7]-75)*.009f;
+                float depth=landing.Y-Drive.Spot;
+                float pressure=Math.Clamp(1.25f-(float)(Throw.Limit-Time),0,1);
+                float spread=(100-qb.Accuracy(depth))*.018f*(1+Math.Clamp(depth/20,0,2))
+                    +pressure*(100-qb.Skills[5])*.035f;
+                spread*=1-qb.Chemistry[Throw.Target]*.0025f;
+                float angle=(float)physics.NextDouble()*2*MathF.PI;
+                V offset=new V(MathF.Cos(angle),MathF.Sin(angle));
+                landing+=offset*(spread*(float)physics.NextDouble());
+            }
             State = Phase.Flight;
         }
 
@@ -240,7 +282,7 @@ namespace Quarterback
         void Flight()
         {
             float t = (float)((simulated - Throw.Release) / (arrival - Throw.Release));
-            Ball = V.Lerp(QB, landing, t);
+            Ball = V.Lerp(origin, landing, t);
             Height = 2 - .55f * t + 4 * arc * t * (1 - t);
             for (int i = 0; i < closest.Length; i++)
             {
@@ -257,6 +299,12 @@ namespace Quarterback
                 if (hit.HasValue) { ContestDefender = i; Finish(hit.Value); return; }
             }
             if (simulated < arrival) return;
+            if (Match?.Career!=null && (Math.Abs(landing.X)>=Side || landing.Y>109 ||
+                V.Distance(landing,Receivers[Throw.Target])>1.05f))
+            {
+                Finish(Outcome.OffTarget);
+                return;
+            }
             if (random.NextDouble() < DropChance) { Finish(Outcome.Drop); return; }
             State = Phase.Run;
             Defense.Possession();
@@ -323,7 +371,7 @@ namespace Quarterback
                         }
                     }
                 V? projectedBall = State == Phase.Flight
-                    ? ProjectFlight(QB, Ball, landing, (float)(arrival-Throw.Release))
+                    ? ProjectFlight(origin, Ball, landing, (float)(arrival-Throw.Release))
                     : (V?)null;
                 Defense.Step(dt, Receivers, Velocities, State, Ball, Throw.Target, projectedBall);
                 if (State == Phase.Run) Run(dt);
