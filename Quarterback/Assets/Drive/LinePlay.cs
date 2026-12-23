@@ -4,12 +4,38 @@ namespace Quarterback
 {
     sealed partial class Field
     {
-        // The camera is the QB. Live play has five receivers, a center,
-        // six coverage defenders and one defender over the center.
+        // The camera occupies the QB slot. Both formations share the center pair.
         void ShowCenter(Game game)
         {
             float time = (float)game.Time;
-            Vector3 qb = World(game.QB);
+            SetReplayExtras(game.Rush != null);
+            if (game.Rush != null)
+            {
+                // Break off the rush at release so defenders do not pile up on the camera.
+                time = Mathf.Min(time,(float)game.Throw.Release);
+                for (int lane=0; lane<5; lane++)
+                {
+                    int o = lane == 2 ? 5 : 13+(lane < 2 ? lane : lane-1);
+                    int d = lane == 2 ? 12 : o+4;
+                    Vector3 line = Vector3.forward*game.Drive.Spot;
+                    Vector3 guard = line+World(game.Rush.At(lane,false,time));
+                    Vector3 rusher = line+World(game.Rush.At(lane,true,time));
+                    players[o].SetPositionAndRotation(guard,Quaternion.LookRotation(rusher-guard));
+                    Block(o,false,time,rusher,lane-2,rush:game.Rush);
+                    if (rusher.z < guard.z)
+                    {
+                        players[d].SetPositionAndRotation(rusher,Quaternion.LookRotation(World(game.QB)-rusher));
+                        PosePlayer(d,time*16,1,false,0,Vector3.zero);
+                    }
+                    else
+                    {
+                        players[d].SetPositionAndRotation(rusher,Quaternion.LookRotation(guard-rusher));
+                        Block(d,true,time,guard,lane-2,rush:game.Rush);
+                    }
+                }
+                return;
+            }
+            Vector3 qb = Vector3.forward*(game.Drive.Spot-6);
             Vector3 a = qb+World(Pocket.At(false,time));
             Vector3 b = qb+World(Pocket.At(true,time));
             players[5].SetPositionAndRotation(a,Quaternion.LookRotation(b-a));
@@ -34,7 +60,7 @@ namespace Quarterback
             Block(i,defense,time,opponent,defense ? p-13 : p-8,clip,p);
         }
 
-        void Block(int i,bool defense,float time,Vector3 opponent,int lane,ReplayClip clip=null,int p=0)
+        void Block(int i,bool defense,float time,Vector3 opponent,int lane,ReplayClip clip=null,int p=0,PassRush rush=null)
         {
             Rig r = rigs[i];
             Transform root = players[i];
@@ -52,6 +78,7 @@ namespace Quarterback
             Vector3 Center(float t)
             {
                 t = Mathf.Max(0,t);
+                if (rush != null) return World(rush.At(lane+2,defense,t));
                 return clip == null ? World(Pocket.At(defense,t)) : World(clip.At(p,t));
             }
             Vector3 center = Center(time);

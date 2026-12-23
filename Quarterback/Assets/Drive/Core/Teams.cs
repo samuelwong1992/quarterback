@@ -1,9 +1,31 @@
 namespace Quarterback
 {
+    public readonly struct Ratings
+    {
+        public readonly int Speed, Acceleration, Agility;
+        public Ratings(int speed, int acceleration, int agility)
+        {
+            Speed = speed;
+            Acceleration = acceleration;
+            Agility = agility;
+        }
+
+        public Movement Profile(bool defender)
+        {
+            float pace = 1 + (Speed-82)*.005f;
+            float cuts = 1 + (Agility-82)*.012f;
+            float burst = 1 + (Acceleration-82)*.012f;
+            return new Movement((defender ? 7.45f : 7.6f)*pace,18*cuts,
+                (defender ? 24 : 16)*cuts,1.1f*burst,1/cuts,pace,burst);
+        }
+    }
+
     public sealed class Team
     {
         public readonly string Code, Name, Primary, Trim;
         public readonly string[] Offense, Defense;
+        public readonly Ratings[] Receivers = new Ratings[5], Backs = new Ratings[6];
+        public readonly int Protection, Rush;
         Team(string code, string name, string primary, string trim, string offense, string defense)
         {
             Code = code;
@@ -12,6 +34,20 @@ namespace Quarterback
             Trim = trim;
             Offense = offense.Split('|');
             Defense = defense.Split('|');
+            // Fictional scouting grades. Keep a team tendency plus individual variation.
+            int seed = 0;
+            foreach (char letter in code) seed = seed*256+letter;
+            var rng = new System.Random(seed);
+            Protection = rng.Next(66,100);
+            Rush = rng.Next(66,100);
+            void Grade(Ratings[] group)
+            {
+                int speed = rng.Next(74,91), burst = rng.Next(74,91), cuts = rng.Next(74,91);
+                for (int i=0; i<group.Length; i++)
+                    group[i] = new Ratings(speed+rng.Next(-9,10),burst+rng.Next(-9,10),cuts+rng.Next(-9,10));
+            }
+            Grade(Receivers);
+            Grade(Backs);
         }
 
         // All-time lineups. The offensive order matches the five passing buttons.

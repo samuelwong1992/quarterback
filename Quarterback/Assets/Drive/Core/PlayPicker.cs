@@ -18,7 +18,10 @@ namespace Quarterback
             16, 15, 28,    // Cross Under, Texas Angle, Corner Up
             19, 17, 23,    // Snag, Strong Curl, Stick Nod
             14, 22, 20,    // Y Shallow, Y Corner, Hoss
-            12, 26, 27     // Double Slant, Trail Shake, Levels Switch
+            12, 26, 27,    // Double Slant, Trail Shake, Levels Switch
+            30, 31, 32,    33, 34, 35,    36, 37, 38,
+            39, 40, 41,    42, 43, 44,    45, 46, 47,
+            48, 49, 50
         };
         public static int Count => order.Length;
         public static int PlayAt(int slot) => order[slot];

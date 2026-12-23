@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Quarterback
 {
@@ -7,7 +8,8 @@ namespace Quarterback
     public sealed class Match
     {
         public readonly Team Home, Away;
-        public double Remaining { get; private set; } = 300;
+        public const int Duration = 600;
+        public double Remaining { get; private set; } = Duration;
         public int Touchdowns, FieldGoals, Picks, Drives;
         public int AwayTouchdowns, AwayFieldGoals, AwayPicks;
         public int Plays, Attempts, Completions, Sacks;
@@ -27,9 +29,33 @@ namespace Quarterback
         }
 
         internal void BeginDrive() => Kicked = false;
-        internal void Tick(double seconds) => Remaining = Math.Max(0,Remaining-seconds);
-        public static Reply Simulate(int roll) => roll < 50 ? Reply.Touchdown :
-            roll < 80 ? Reply.FieldGoal : roll < 95 ? Reply.NoScore : Reply.Interception;
+        readonly List<(double clock, string text)> feed = new();
+        double elapsed;
+        Reply pending;
+        int nextSpot;
+        public int Visible { get; private set; }
+        public string Line(int i) => feed[i].text;
+        public bool Watching { get; private set; }
+        public double Playback => Math.Clamp(feed.Count*.85,4,8);
+
+        internal void Tick(double seconds)
+        {
+            if (!Watching)
+            {
+                Remaining = Math.Max(0,Remaining-seconds);
+                return;
+            }
+            elapsed += seconds;
+            while (Visible < feed.Count && elapsed >= Playback*Visible/feed.Count)
+                Remaining = feed[Visible++].clock;
+            if (elapsed < Playback) return;
+            Watching = false;
+            LastReply = pending;
+            NextSpot = nextSpot;
+            if (pending == Reply.Touchdown) AwayTouchdowns++;
+            if (pending == Reply.FieldGoal) AwayFieldGoals++;
+            if (pending == Reply.Interception) AwayPicks++;
+        }
 
         internal void Record(Series drive)
         {
@@ -41,7 +67,7 @@ namespace Quarterback
             Longest = Math.Max(Longest,drive.Longest);
         }
 
-        internal void EndDrive(Series drive, bool kick, Random random)
+        internal void EndDrive(Series drive, bool kick, Random random, float pickSpot = 0)
         {
             Record(drive);
             Drives++;
@@ -51,17 +77,77 @@ namespace Quarterback
             else if (drive.Last == Outcome.Interception) Picks++;
 
             if (Remaining == 0) return; // No time for an opposing possession.
-            LastReply = Simulate(random.Next(100));
-            NextSpot = 20;
-            switch (LastReply)
+            Watching = true;
+            elapsed = Visible = 0;
+            feed.Clear();
+            pending = Reply.NoScore;
+            nextSpot = 20;
+            double clock = Remaining;
+            int spot = 20;
+            if (!kick && drive.Last != Outcome.Touchdown && drive.Last != Outcome.Safety)
             {
-                case Reply.Touchdown: AwayTouchdowns++; break;
-                case Reply.FieldGoal: AwayFieldGoals++; break;
-                case Reply.Interception:
-                    AwayPicks++;
-                    // Opponent advances from its 20. Mirror the pick into our coordinates.
-                    NextSpot = 100-random.Next(20,100);
+                float turnover = drive.Last == Outcome.Interception ? pickSpot : drive.Spot;
+                if (turnover < 100) spot = Math.Clamp(100-(int)Math.Round(turnover),1,99);
+            }
+            int marker = Math.Min(100,spot+10), down = 1;
+            void Add(string description)
+            {
+                int t = (int)Math.Ceiling(clock);
+                feed.Add((clock, $"{t/60}:{t%60:00}    {down} & {marker-spot}    {(spot <= 50 ? "Own "+spot : "Opp "+(100-spot))}    {description}"));
+            }
+            while (clock > 0)
+            {
+                bool kickNow = spot >= 70 && (down == 4 || clock <= 10) && Score-AwayScore <= 3;
+                bool punt = down == 4 && spot < 70 && (clock > 60 || AwayScore >= Score);
+                int duration = kickNow ? 4 : random.Next(4,9);
+                if (clock < duration)
+                {
+                    clock = 0;
+                    Add("Time expired");
                     break;
+                }
+                clock -= duration;
+                if (kickNow)
+                {
+                    pending = Reply.FieldGoal;
+                    Add($"{117-spot}-yard field goal   +3");
+                    break;
+                }
+                if (punt)
+                {
+                    nextSpot = spot+43 >= 100 ? 20 : 100-spot-43;
+                    Add("Punt");
+                    break;
+                }
+                int i = random.Next(5);
+                Ratings wr = Away.Receivers[i], db = Home.Backs[i];
+                int roll = random.Next(100);
+                if (roll < 3)
+                {
+                    pending = Reply.Interception;
+                    nextSpot = 100-Math.Min(99,spot+random.Next(2,18));
+                    Add("Intercepted by "+Home.Defense[i].Substring(Home.Defense[i].IndexOf(' ')+1));
+                    break;
+                }
+                int gain = 0;
+                if (roll < 9+(Home.Rush-Away.Protection)/6)
+                {
+                    gain = -Math.Min(spot-1,random.Next(2,8));
+                    Add($"Sack for {gain} yards");
+                }
+                else if (roll < 35+(db.Agility-wr.Agility)/3) Add("Incomplete pass");
+                else
+                {
+                    gain = Math.Clamp(random.Next(3,18)+(wr.Speed-db.Speed+wr.Acceleration-db.Acceleration)/6,1,100-spot);
+                    Add($"Pass to {Away.Offense[i].Substring(3)}  +{gain} yd"+(spot+gain == 100 ? "   TD +7" : ""));
+                }
+                spot += gain;
+                if (spot == 100) { pending = Reply.Touchdown; break; }
+                if (spot >= marker) { down = 1; marker = Math.Min(100,spot+10); }
+                else if (++down > 4) { nextSpot = 100-spot; break; }
+                // Hurry up inside the last minute. Incompletions stop the clock.
+                if (gain != 0) clock = Math.Max(0,clock-(clock <= 60 ? 5 : random.Next(12,23)));
+                if (clock == 0) Add("Time expired");
             }
         }
     }

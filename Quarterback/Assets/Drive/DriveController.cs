@@ -75,7 +75,7 @@ namespace Quarterback
             get
             {
                 Rect card = ModeCard(MenuOption.PlayGame);
-                return new Rect(card.xMax-204,card.y-70,204,44);
+                return new Rect(card.xMax-134,card.y-70,134,44);
             }
         }
         Rect CreditLink(int index) => new Rect(Mid-263+index*272,328,254,50);
@@ -90,7 +90,7 @@ namespace Quarterback
             return new Rect(left+(int)option*(w+gap),(H-h)/2+34,w,h);
         }
 
-        Rect Action => new Rect(Mid-116, game.State == Phase.Result ? 453 : 370, 232, 66);
+        Rect Action => new Rect(Mid-116, game.State == Phase.Result ? 453 : game.BetweenDrives ? 399 : 370, 232, 66);
         Rect Mode => new Rect(8, 8, 132, 52);
         Rect Hand => new Rect(148, 8, 109, 52);
         Rect Center => new Rect(width-140, 8, 132, 52);
@@ -155,6 +155,9 @@ namespace Quarterback
         void Start()
         {
             Application.targetFrameRate = 60;
+            game.Eleven = PlayerPrefs.GetInt("Eleven") == 1;
+            career = PlayerPrefs.HasKey(CareerKey)
+                ? JsonUtility.FromJson<Career>(PlayerPrefs.GetString(CareerKey)) : new Career();
             LoadModeArt();
             view = GetComponent<Camera>();
             view.clearFlags = CameraClearFlags.Skybox;
@@ -303,6 +306,7 @@ namespace Quarterback
             // Process transitions in event order before advancing to the frame boundary.
             Phase shown = game.State;
             game.TickMatch(Time.unscaledDeltaTime);
+            RecordFinal();
             if (game.State != shown)
             {
                 picker.Cancel();
@@ -335,8 +339,10 @@ namespace Quarterback
             {
                 Look();
                 game.AdvanceTo(Time.realtimeSinceStartupAsDouble);
+                transform.position = Field.World(game.QB,EyeHeight);
                 Project();
                 field.Show(game);
+                RecordFinal();
             }
         }
 
@@ -362,7 +368,19 @@ namespace Quarterback
                         Application.OpenURL("https://github.com/hudl/amf-open-data/blob/main/LICENSE.pdf");
                 }
                 else if (down && CreditsButton.Contains(p)) showingCredits = true;
-                else if (down && ModeCard(MenuOption.PlayGame).Contains(p)) game.ChooseTeams();
+                else if (down && FormatButton.Contains(p))
+                {
+                    game.Eleven = !game.Eleven;
+                    PlayerPrefs.SetInt("Eleven",game.Eleven ? 1 : 0);
+                    PlayerPrefs.Save();
+                }
+                else if (down && CareerButton.Contains(p)) OpenCareer();
+                else if (down && ModeCard(MenuOption.PlayGame).Contains(p))
+                {
+                    inCareer = false;
+                    if (homeIndex == awayIndex) awayIndex = (homeIndex+1)%Team.All.Length;
+                    game.ChooseTeams();
+                }
                 else if (down && ModeCard(MenuOption.LiveIt).Contains(p)) OpenLibrary();
                 else if (down && ModeCard(MenuOption.QuickPlay).Contains(p))
                 {
@@ -376,6 +394,7 @@ namespace Quarterback
             {
                 picker.Cancel();
                 if (game.Match != null) field.SetUniforms(null);
+                inCareer = false;
                 game.Home();
                 return;
             }
@@ -400,7 +419,11 @@ namespace Quarterback
                 }
                 return;
             }
-            if (OnField && (down || up)) game.AdvanceTo(timestamp);
+            if (OnField && (down || up))
+            {
+                game.AdvanceTo(timestamp);
+                RecordFinal();
+            }
             // A tap intended for the old screen must never dismiss the new result.
             // A receiver can be pressed just after Snap in the same input batch.
             bool justSnapped = shown == Phase.Ready && game.State == Phase.Live;
@@ -427,6 +450,12 @@ namespace Quarterback
                 if (Action.Contains(p))
                 {
                     if (game.State == Phase.Resolution) game.Continue();
+                    else if (game.Match != null && inCareer)
+                    {
+                        field.SetUniforms(null);
+                        game.Home();
+                        OpenCareer();
+                    }
                     else if (game.Match != null) BeginMatch();
                     else { picker.Scroll(-picker.Offset); game.Start(); }
                 }

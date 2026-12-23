@@ -8,37 +8,39 @@ A casual, arcade-style iOS game in which the player experiences American footbal
 
 Turning left or right changes the view by roughly the same amount; tilting the phone up or down looks up or down. A recenter control makes the current phone position face straight downfield, supporting seated or standing play. Calibration details and fallback controls are still open.
 
-The game takes strong inspiration from Madden's football and pre-snap play presentation, adapted to a first-person perspective. Quick Play is one offensive drive. Play Game is a five-minute team match.
+The game takes strong inspiration from Madden's football and pre-snap play presentation, adapted to a first-person perspective. Quick Play is one offensive drive. Play Game is a ten-minute team match.
 
 ## Teams and drive
 
-- Seven players per side: the offense has a quarterback, a center, and five eligible receivers; the defense has seven players.
+- Select 7v7 or 11v11 from the main menu. Both formats have a quarterback, five eligible receivers and six coverage defenders. Each side has one lineman in 7v7 or five in 11v11.
 - The objective is to advance 80 yards down the field using NFL-style downs and first downs. A touchdown wins the drive. An interception or failure to convert on fourth down loses the game, including an incomplete pass or a catch tackled short of the first-down marker.
 - An incomplete pass, including a drop or bat-down, consumes a down and leaves the ball at the previous line of scrimmage. A sack consumes a down with no yardage loss; a fourth-down sack loses the drive. Receivers can catch behind the line and lose yards; a safety in their own end zone ends the drive as a loss.
-- Quick Play has no game clock, penalties, field goals, or punts. The five-second sack clock remains in effect.
-- Receivers run routes and defenders play defense. In seven-on-seven play one defender engages the center while six defenders cover. Full lines appear only in Live It replays. The pocket animation follows the snap clock and does not change pass outcomes.
+- Quick Play has no game clock, penalties, field goals, or punts. The five-second sack clock applies in 7v7.
+- Receivers run routes and defenders play defense. In seven-on-seven play one defender engages the center while six defenders cover. In 11v11, five pass rushers work against five blockers. The first rusher to reach the quarterback sets the sack deadline.
 
 ## Play Game
 
-The roster in `Core/Teams.cs` gives each of the 32 parody teams five all-time receivers or tight ends and five defensive backs. The QB, center, sixth coverage player and defender over the center complete the seven-on-seven formations. Team selection changes names and uniforms. Ratings and movement rules are shared.
+The roster in `Core/Teams.cs` gives each of the 32 parody teams five all-time receivers or tight ends and five defensive backs. The QB, center, sixth coverage player and defender over the center complete the seven-on-seven formations. Team selection changes names, uniforms, speed, acceleration, agility and line strength.
 
-A touchdown scores seven. A fourth down within 30 yards of the goal allows an automatic three-point field goal. Every completed drive triggers one immediate reply with a 50% chance of a touchdown, 30% field goal, 15% scoreless possession and 5% interception. The simulated opponent starts at its own 20. Interceptions occur uniformly from there through its attacking 1, without a return. Other outcomes reset the player to their own 20. At zero the higher score wins. Equal scores stand as a tie.
+A touchdown scores seven. A fourth down within 30 yards of the goal allows an automatic three-point field goal. Opponent possessions advance play by play over four to eight seconds of playback. Each play consumes game time and the opponent needs enough time to finish a play. A user snap in progress at zero finishes before the final score. Equal scores stand as a tie.
+
+Career tracks one quarterback through eight-game seasons with a five-win playoff threshold, a semifinal and a championship. Postseason ties eliminate the player. The game saves completed results and career totals locally.
 
 ## Play loop
 
-1. Select an offensive play from a playbook of 30 passing plays in one scrollable list with short, medium and deep reads in each row using a Madden-inspired play selection screen. The game randomly selects one of six defensive coverages for the play.
+1. Select an offensive play from a playbook of 51 passing plays in one scrollable list with short, medium and deep reads in each row using a Madden-inspired play selection screen. The game randomly selects one of six defensive coverages for the play.
 2. Players line up. The defense aligns as it would in the selected coverage. Before the snap, look around to read the defense; illuminated route art on the ground shows the receivers' intended routes. Route art disappears at the snap.
 3. Choose when to snap the ball.
 4. Look around for an open receiver while routes and defensive coverage develop.
-5. Select a receiver to throw within a five-second clock that starts at the snap. If time expires before a throw, the quarterback is sacked with no loss of yards. After a catch, the receiver automatically turns toward the end zone and runs until tackled, out of bounds, or scoring; the view stays at the quarterback.
+5. Select a receiver to throw before the sack deadline. If time expires before a throw, the quarterback is sacked with no loss of yards. After a catch, the receiver automatically turns toward the end zone and runs until tackled, out of bounds, or scoring; the view stays at the quarterback.
 6. Apply the play result and continue the drive or end it in a win or loss.
 7. At the end of the drive, offer a restart.
 
-The quarterback remains stationary. The first milestone is a simple playable game; basic colored 3D figures and a clearly marked field are sufficient if the players, routes, and ball are easy to distinguish. Polished assets can come later.
+The quarterback drops back three yards over 1.15 seconds after the snap and stops at release. The first milestone is a simple playable game; basic colored 3D figures and a clearly marked field are sufficient if the players, routes, and ball are easy to distinguish. Polished assets can come later.
 
 ## Screens and HUD
 
-- The main menu offers Quick Play for an 80-yard drive, Live It for first-person replays and Play Game for team matches. The drive summary shows passing and yardage stats with Play Again and Menu controls.
+- The main menu offers Quick Play for an 80-yard drive, Live It for first-person replays Play Game for team matches and Career for season play. The drive summary shows passing and yardage stats with Play Again and Menu controls.
 - The initial version is offline and single-player, with no account or login. No tutorial or audio is required initially; both can be added later.
 - Support landscape layouts on both iPhone and iPad. Android is a potential future platform, not a first-version deliverable; avoid unnecessary platform lock-in.
 - Before the snap, show down and distance, field position, a first-down marker on the field, and receiver indicators, alongside the route art and necessary controls.
@@ -62,7 +64,7 @@ Players can select motion or an on-screen joystick-like look control, including 
 
 ## Football research: candidates, not final playbook
 
-The 30-play list includes the 10 original passing plays: Mesh, Four Verticals, Flood Right, Flood Left, Smash, Slant–Flat, Curl–Flat, Stick, Levels, and Dagger. Each has five receiver routes. The play-card diagram and on-field art use the same assignments. Cards scale to each play and indicate longer runs with double arrowheads. See the [NFL passing concepts guide](https://static.www.nfl.com/image/upload/league/xwpfbjs30lspyrub9mdv.pdf) and [route and concept descriptions](https://thelatethirds.com/football-room/understanding-football-speech/).
+The 51-play list includes the 10 original passing plays: Mesh, Four Verticals, Flood Right, Flood Left, Smash, Slant–Flat, Curl–Flat, Stick, Levels, and Dagger. Each has five receiver routes. The play-card diagram and on-field art use the same assignments. Cards scale to each play and indicate longer runs with double arrowheads. See the [NFL passing concepts guide](https://static.www.nfl.com/image/upload/league/xwpfbjs30lspyrub9mdv.pdf) and [route and concept descriptions](https://thelatethirds.com/football-room/understanding-football-speech/).
 
 The approved initial set has six coverages, each adapted to the game's six coverage defenders (the seventh is engaged with the center):
 

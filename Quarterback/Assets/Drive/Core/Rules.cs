@@ -71,8 +71,10 @@ namespace Quarterback
         public const double Clock = 5, Windup = .37;
         public int Target { get; private set; } = -1;
         public double Release { get; private set; } = double.PositiveInfinity;
-        public double Deadline => Math.Min(Clock, Release);
-        public bool Sack => Release > Clock;
+        public double Limit { get; }
+        public Gesture(double limit = Clock) => Limit = limit;
+        public double Deadline => Math.Min(Limit, Release);
+        public bool Sack => Release > Limit;
         public Pass Type => twice ? Pass.Touch : held ? Pass.Bullet : Pass.Lob;
         int finger;
         bool twice, held;
@@ -85,7 +87,7 @@ namespace Quarterback
                 Target = receiver;
                 Release = time + Windup;
                 // Subtracting absolute event timestamps can move a tie by a few nanoseconds.
-                if (Math.Abs(Release - Clock) < 1e-8) Release = Clock;
+                if (Math.Abs(Release - Limit) < 1e-8) Release = Limit;
                 held = true;
                 finger = pointer;
             }

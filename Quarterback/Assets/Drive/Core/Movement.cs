@@ -8,7 +8,7 @@ namespace Quarterback
     {
         public static readonly Movement Receiver = new Movement(7.6f, lateral: 16);
         public static readonly Movement Coverage = new Movement(7.45f);
-        public readonly float Speed, Brake, Lateral, Recovery, ReactionScale;
+        public readonly float Burst, Speed, Brake, Lateral, Recovery, ReactionScale;
         public readonly float Zone = 6.85f, Flight = 7.5f, Pursuit = 8.6f, Carrier = 7.25f;
         static readonly float[] times = { 0, .2f, .4f, .6f, .8f, 1, 1.4f };
         static readonly float[] fractions = { 0, .3f, .55f, .73f, .85f, .93f, 1 };
@@ -17,8 +17,9 @@ namespace Quarterback
         static readonly float[] delays = { 0, .08f, .12f, .18f, .22f, .25f };
 
         public Movement(float speed, float brake = 18, float lateral = 24,
-            float recovery = 1.1f, float reactionScale = 1, float pace = 1)
+            float recovery = 1.1f, float reactionScale = 1, float pace = 1, float burst = 1)
         {
+            Burst = burst;
             Speed = speed;
             Brake = brake;
             Lateral = lateral;
@@ -61,7 +62,7 @@ namespace Quarterback
             {
                 float end = limit * fractions[i];
                 if (speed >= end) continue;
-                float a = limit * (fractions[i]-fractions[i-1]) * factor / (times[i]-times[i-1]);
+                float a = Burst * limit * (fractions[i]-fractions[i-1]) * factor / (times[i]-times[i-1]);
                 float span = distance ? (end*end-speed*speed)/(2*a) : (end-speed)/a;
                 if (amount < span) return distance ? MathF.Sqrt(speed*speed+2*a*amount) : speed+a*amount;
                 amount -= span;
