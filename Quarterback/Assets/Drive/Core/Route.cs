@@ -9,6 +9,7 @@ namespace Quarterback
     public sealed class Route
     {
         public IReadOnlyList<V> Points { get; }
+        public int DiagramPointCount { get; }
         public Ending End { get; }
         public float Duration => times[times.Length-1];
         public float BreakTime { get; }
@@ -88,6 +89,22 @@ namespace Quarterback
                 recovery = settings.Recovery;
             }
             Line(path[path.Count-1]);
+            DiagramPointCount = art.Count;
+            // The play card arrow marks the direction of a crossing route, not a stop.
+            // Extend before braking so receivers run through the arrow at speed.
+            if (End == Ending.Cross && path.Count >= 2)
+            {
+                V tip = path[path.Count-1], direction = tip-path[path.Count-2];
+                float edge = Game.Side-.5f;
+                if (direction.Y >= 0 && tip.Y < 108)
+                {
+                    float toSide = direction.X == 0 ? float.PositiveInfinity :
+                        (edge-tip.X*Math.Sign(direction.X))/Math.Abs(direction.X);
+                    float toBack = direction.Y == 0 ? float.PositiveInfinity : (108-tip.Y)/direction.Y;
+                    V finish = tip+direction*Math.Min(toSide,toBack);
+                    Line(new V(Math.Clamp(finish.X,-edge,edge),Math.Min(108,finish.Y)));
+                }
+            }
             Points = art.AsReadOnly();
             positions = nodes.ToArray();
             velocities = tangents.ToArray();

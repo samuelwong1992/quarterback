@@ -371,6 +371,19 @@ namespace Quarterback
                 Check(route.At(100) == route.Points[route.Points.Count-1] && route.At(t) == cut,
                     "order independent");
             }
+            foreach (var (play, receiver) in new[] { (5,0), (5,3), (12,0), (12,1), (17,0), (18,4), (28,4) })
+            {
+                var slant = Playbook.Build(play,20,tuning)[receiver];
+                var points = slant.Points;
+                int arrow = slant.DiagramPointCount-1;
+                Vector2 direction = Vector2.Normalize(points[arrow]-points[arrow-1]);
+                float time = slant.BreakTime;
+                while (time < slant.Duration && slant.At(time).Y < points[arrow].Y)
+                    time += .001f;
+                Vector2 beyond = slant.Sample(time+.5f,out var velocity);
+                Check(Vector2.Dot(velocity,direction) > tuning.Speed*.9f &&
+                    Vector2.Dot(beyond-points[arrow],direction) > 3, "run through slant " + play);
+            }
             var shortRoute = new Route(tuning,Ending.Curl,99,0,Vector2.Zero,
                 new Vector2(0,.03f),new Vector2(0,.03f),Vector2.Zero);
             Check(shortRoute.Duration > 0 && shortRoute.Duration < 1 &&
@@ -660,7 +673,7 @@ namespace Quarterback
                     foreach (var route in routes)
                     {
                         var points = route.Points;
-                        for (int i = 0; i < points.Count-1; i++)
+                        for (int i = 0; i < route.DiagramPointCount-1; i++)
                             Check(points[i].Y-spot <= depth, "break inside card");
                     }
                     if (play == 10 || play == 7) Check(depth <= 10, "short read fills card");
