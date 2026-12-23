@@ -185,10 +185,30 @@ namespace Quarterback
             if (Division(team)/4==opponent/4) row.ConferencePoints += credit;
         }
 
+        // Store the two clubs that exchanged each incoming receiver slot.
+        // Each slot stays put for five seasons, then the next class replaces it.
+        public int[] Exchanges=new int[5];
+        public Team Roster(int id,int support=0)
+        {
+            var team=Team.ForSeason(id,Season,support);
+            if(Season<=1 || Exchanges?.Length!=5) return team;
+            for(int i=0;i<5;i++)
+            {
+                int pair=Exchanges[i];
+                if(pair<=0 || pair>=1024) continue;
+                int source=id==pair/32 ? pair%32 : id==pair%32 ? pair/32 : -1;
+                if(source<0) continue;
+                var other=Team.ForSeason(source,Season,support);
+                team.Offense[i]=other.Offense[i];
+                team.Receivers[i]=other.Receivers[i];
+            }
+            return team;
+        }
+
         Passing BoxScore(Random rng,int offense,int defense,out int score)
         {
-            var team = Team.ForSeason(offense,Season);
-            var rival = Team.ForSeason(defense,Season);
+            var team = Roster(offense);
+            var rival = Roster(defense);
             float edge = (team.Protection-rival.Rush)*.25f +
                 (float)(team.Receivers.Average(r=>r.Speed)-rival.Backs.Average(r=>r.Agility))*.5f;
             var p = new Passing { Attempts=rng.Next(23,44) };
@@ -252,13 +272,18 @@ namespace Quarterback
             else if (Week==23) Champion=Schedule.Last().Winner;
         }
 
-        internal void Complete(int user,Match match,Passing line)
+        internal int Complete(int user,Match match,Passing line)
         {
+            var before=Table.Select(x=>Career.Production(x.Pass)).ToArray();
             var f = Current(user);
             Final(f,user,match.Score,match.AwayScore,line);
             Final(f,f.Other(user),match.AwayScore,match.Score,match.OpponentLine);
             f.Played=true;
-            do FinishWeek(user); while (Champion<0 && Current(user)==null);
+            FinishWeek(user);
+            // Grade this week before advancing a possible bye.
+            int leader=Enumerable.Range(0,32).OrderByDescending(i=>Career.Production(Table[i].Pass)-before[i]).First();
+            while (Champion<0 && Current(user)==null) FinishWeek(user);
+            return leader;
         }
     }
 }

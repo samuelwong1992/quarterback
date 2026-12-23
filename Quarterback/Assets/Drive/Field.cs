@@ -9,8 +9,8 @@ namespace Quarterback
     {
         public static readonly string[] Ink = { "FFDC54", "57FFFF", "FF90DC", "B1FF66", "FFAB53" };
         const string White = "F0FFFF", Blue = "1675FF", Red = "F74736", Navy = "102944";
-        readonly Transform[] players = new Transform[21];
-        readonly float[] stride = new float[21];
+        readonly Transform[] players = new Transform[22];
+        readonly float[] stride = new float[22];
         readonly Material uniforms;
         readonly Material[] complexions = new Material[5];
         readonly Dictionary<string, Material> paints = new Dictionary<string, Material>();
@@ -87,6 +87,7 @@ namespace Quarterback
                 ColorUtility.TryParseHtmlString("#"+hex,out Color color);
                 return QualitySettings.activeColorSpace == ColorSpace.Linear ? color.linear : color;
             }
+            Shader.SetGlobalColor("_HomeFans",Paint((offenseAway ? defense : offense)?.Primary ?? Blue));
             foreach (var kit in kits)
             {
                 if (offense == null || defense == null) { kit.mesh.colors = kit.original; continue; }
@@ -378,7 +379,8 @@ namespace Quarterback
 
         void SetReplayExtras(bool active)
         {
-            for (int i=13; i<players.Length; i++) players[i].gameObject.SetActive(active);
+            for (int i=13; i<21; i++) players[i].gameObject.SetActive(active);
+            players[21].gameObject.SetActive(false);
         }
 
         public void ReplayActive(bool active)
@@ -425,7 +427,7 @@ namespace Quarterback
                     if (p==viewer) continue;
                     int slot=ReplaySlot(p==0 ? viewer : p);
                     rigs[slot].backer=p>10 && Mathf.Abs(clip.At(p,0).X)<11 && clip.At(p,0).Y-clip.At(6,0).Y<=7;
-                    Outfit(slot,p>10,ReplayLineman(p),p==0,p>0 && p<=5 && clip.At(p,0).Y<clip.At(6,0).Y-2);
+                    Outfit(slot,p>10,ReplayLineman(p) || (clip.gameId=="film" && p==15),p==0,p>0 && p<=5 && clip.At(p,0).Y<clip.At(6,0).Y-2);
                 }
                 // Sample the exact hand position at release once, even if a
                 // scrub skips directly into the middle of the ball flight.
@@ -446,7 +448,7 @@ namespace Quarterback
                 if (p == viewer) continue;
                 int i = ReplaySlot(p == 0 ? viewer : p);
                 V v = (clip.At(p,time+.07f)-clip.At(p,time-.07f))/.14f;
-                bool line = ReplayLineman(p);
+                bool line = ReplayLineman(p) || (clip.gameId=="film" && p==15);
                 players[i].position = World(clip.At(p,time));
                 Vector3 forward = p <= 10 ? Vector3.forward : Vector3.back;
                 if (line && p != clip.target)

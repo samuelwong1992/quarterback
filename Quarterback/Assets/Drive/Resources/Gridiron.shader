@@ -20,6 +20,8 @@ Shader "Quarterback/Gridiron"
                 half4 _Color;
                 float _Surface;
             CBUFFER_END
+            half3 _HomeFans;
+            half _NightGame;
             TEXTURE2D(_FaceDetail);
             SAMPLER(sampler_FaceDetail);
             struct Varyings
@@ -107,7 +109,7 @@ Shader "Quarterback/Gridiron"
                     float2 id = floor(seat);
                     float seed = GridNoise(id);
                     float2 p = frac(seat)-float2(.5,.44+seed*.12);
-                    half3 fan = seed < .25 ? half3(.55,.12,.08) : half3(.04,.25,.55);
+                    half3 fan = seed < .25 ? half3(.55,.12,.08) : _HomeFans;
                     if (seed > .78) fan = half3(.73,.80,.87);
                     float2 head = (p-float2(0,.25))*float2(1,1.35);
                     if (dot(head,head) < .032) color = half3(.55,.34,.21);
@@ -115,7 +117,7 @@ Shader "Quarterback/Gridiron"
                     // Divide the crowd into sections with concrete stairs.
                     if (frac((id.x+1)/21) < .045) color = half3(.12,.17,.22);
                 }
-                return half4(color,1);
+                return half4(color * lerp(1.0, .83, _NightGame),1);
             }
             ENDHLSL
         }

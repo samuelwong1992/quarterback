@@ -203,6 +203,16 @@ namespace Quarterback
             return new V(Math.Clamp(point.X,-Game.Side,Game.Side),Math.Clamp(point.Y,0,100));
         }
 
+        float pull;
+        int help=-1;
+        bool fooled;
+        public void Influence(float gaze,int bracket,bool pump)
+        {
+            pull=gaze;
+            help=bracket;
+            fooled=pump;
+        }
+
         public void Step(float dt, V[] receivers, V[] velocities, Phase phase, V ball, int target, V? projectedBall = null)
         {
             if (dt <= 0) return;
@@ -252,6 +262,15 @@ namespace Quarterback
                             aim.X = Math.Clamp(aim.X,zones[i].X-widths[i],zones[i].X+widths[i]);
                         }
                     }
+                }
+                if (phase==Phase.Live && !match)
+                {
+                    if (help>=0 && i==5)
+                        aim=V.Lerp(aim,receivers[help]+V.UnitY*2,.68f);
+                    // Deep help follows the eyes. A quicker read reduces the displacement.
+                    float bite=Math.Clamp(settings.ReactionScale,.65f,1.3f);
+                    aim.X+=pull*bite*(deepZone[i] ? 1 : .38f);
+                    if (fooled && Math.Abs(aim.X-pull*2)<8) aim.Y-=2.4f*bite;
                 }
                 aim.Y = Math.Min(108, aim.Y);
                 aim.X = Math.Clamp(aim.X,-Game.Side,Game.Side);

@@ -7,7 +7,7 @@ namespace Quarterback
     {
         // Track indices and visual slots differ in replays (the viewer lends
         // their slot to the QB). Never use the viewer slot to infer a role.
-        readonly SummitMotion[] roster = new SummitMotion[21];
+        readonly SummitMotion[] roster = new SummitMotion[22];
         Team homeKit, awayKit;
         bool reverseKit;
         int lastViewer = -1;
@@ -27,7 +27,7 @@ namespace Quarterback
             lastViewer = -1;
             var prefab = Resources.Load<GameObject>("Summit54");
             if (!prefab || !SummitMotion.Valid(prefab.GetComponent<Animator>())) return;
-            for (int i=0; i<(replay || fullLine ? 21 : 13); i++)
+            for (int i=0; i<(replay ? 22 : fullLine ? 21 : 13); i++)
             {
                 if (roster[i]==null)
                 {

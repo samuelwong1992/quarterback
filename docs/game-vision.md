@@ -22,17 +22,17 @@ The game takes strong inspiration from Madden's football and pre-snap play prese
 
 The roster in `Core/Teams.cs` gives each of the 32 parody teams five all-time receivers or tight ends and five defensive backs. The QB, center, sixth coverage player and defender over the center complete the seven-on-seven formations. Team selection changes names, uniforms, speed, acceleration, agility and line strength.
 
-A touchdown scores seven. A fourth down within 30 yards of the goal allows an automatic three-point field goal. Opponent possessions advance play by play over four to eight seconds of playback. Each play consumes game time and the opponent needs enough time to finish a play. A user snap in progress at zero finishes before the final score. Equal scores stand as a tie.
+A touchdown scores six with a default automatic extra point or a playable two-point attempt. Fourth down offers a punt or a field goal from the opponent’s 45 or closer. See [game management](first-drive.md#play-game). Opponent possessions advance play by play over four to eight seconds of playback. Each play consumes game time and the opponent needs enough time to finish a play. A user snap in progress at zero finishes before the final score. Equal scores stand as a tie.
 
 [Career](career.md) lets you create a stationary pocket passer, select your club and play every scheduled game. Each 17-game regular season includes one bye. Seven teams per conference qualify. Postseason ties go to overtime. Only the player decides when to retire. Quitting an unfinished game leaves the fixture at kickoff.
 
 ## Play loop
 
-1. Select an offensive play from a playbook of 51 passing plays in one scrollable list with short, medium and deep reads in each row using a Madden-inspired play selection screen. The game randomly selects one of six defensive coverages for the play.
+1. Select an offensive play from a playbook of 51 passing plays in one scrollable list with short, medium and deep reads in each row using a Madden-inspired play selection screen. Full games weight six defensive coverages according to opponent tendencies and recent targets.
 2. Players line up. The defense aligns as it would in the selected coverage. Before the snap, look around to read the defense; illuminated route art on the ground shows the receivers' intended routes. Route art disappears at the snap.
 3. Choose when to snap the ball.
 4. Look around for an open receiver while routes and defensive coverage develop.
-5. Select a receiver to throw before the sack deadline. If time expires before a throw, the quarterback is sacked with no loss of yards. After a catch, the receiver automatically turns toward the end zone and runs until tackled, out of bounds, or scoring; the view stays at the quarterback.
+5. Select a receiver to throw before the sack deadline. If time expires before a throw, the quarterback is sacked. Full games apply a six-yard loss with a safety at the goal line. After a catch, the receiver automatically turns toward the end zone and runs until tackled, out of bounds, or scoring; the view stays at the quarterback.
 6. Apply the play result and continue the drive or end it in a win or loss.
 7. At the end of the drive, offer a restart.
 

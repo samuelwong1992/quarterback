@@ -5,7 +5,7 @@ namespace Quarterback
 {
     sealed partial class Field
     {
-        readonly Rig[] rigs = new Rig[21];
+        readonly Rig[] rigs = new Rig[22];
         Vector3 catchPoint;
 
         sealed class Rig
@@ -154,15 +154,16 @@ namespace Quarterback
                 return bone;
             }
             // Slots 13–20 complete both lines and are reused by replays.
-            for (int slot = first; slot < end+4; slot++)
+            // A spectator camera needs a separate QB in slot 21.
+            for (int slot = first; slot < end+(away ? 4 : 5); slot++)
             {
-                int i = slot < end ? slot : slot-end+(first == 0 ? 13 : 17);
+                int i = slot==end+4 ? 21 : slot < end ? slot : slot-end+(first == 0 ? 13 : 17);
                 players[i] = Pivot(null,jersey == Blue ? "Offense" : "Defense",Vector3.zero);
                 Shape(players[i],"114735",new Vector3(0,.018f,0),new Vector3(1.15f,.023f,.72f),PrimitiveType.Sphere);
                 athlete = complexions[(i*3+i/5)%complexions.Length];
                 var r = rigs[i] = new Rig();
                 r.hips = Pivot(players[i],"Athlete",Vector3.zero);
-                Mesh chest = meshes.Make(this,away,"Numbers",JerseyNumbers[i]);
+                Mesh chest = meshes.Make(this,away,"Numbers",i==21 ? 12 : JerseyNumbers[i]);
                 r.chest = Bone(r.hips,chest,0,0);
                 float build = i==5 || i>=12 ? 1.09f : .94f+.025f*((i*7)%5);
                 r.helmet = Bone(r.chest,helmets[i%3],0,.746f);

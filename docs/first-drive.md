@@ -20,9 +20,21 @@
 ## Play Game
 
 1. Choose **Play Game**. Tap a team name for the 32-team grid or cycle with the arrows. Selecting the other side's team swaps sides. Confirm both lineups and uniform previews. The five receiver numbers match the pass buttons.
-2. Tap **Kick Off** to start the ten-minute clock. Your team wears colored jerseys. The opponent wears white jerseys with team helmets and trim. **Quit Game** ends the match and preserves any separate Quick Play drive.
-3. On fourth down at the opponent's 30 or closer, tap **Kick +3** in the playbook for an automatic field goal, or select a play. A touchdown earns seven. Watch the next possession unfold in a scrolling list over 4–8 seconds. The clock accounts for each snap and the time between plays. Incompletions stop the runoff. Teams hurry up in the last minute. Takeaways, punts and turnovers on downs affect starting field position. Tap **Next Drive** after playback.
-4. The clock runs during play selection and pauses on the completed opponent recap. A live user snap finishes at zero. The opponent cannot start a play it lacks time to finish. Check the final score, passing totals and opponent scoring. Choose **Rematch** for a fresh five minutes or **Menu** to change opponents.
+2. Tap **Kick Off**, check the matchup and weather, then tap **Take the Field**. The first snap starts the clock. Regulation has four 2:30 quarters. Each half has three timeouts and a two-minute warning. The opponent receives the second-half kickoff.
+3. Open **Clock / Plan** to call timeout, hurry up, spike, kneel or choose to play a two-point conversion after a touchdown. The default extra point is automatic. On fourth down, punt or attempt a field goal from the opponent’s 45 or closer. The kick button shows distance and estimated success.
+4. Watch opponent possessions unfold over 4–8 seconds. Incompletions stop the runoff. A live user snap finishes at zero. Opponents need enough time to finish a play. Select **Next Drive** after playback. **Quit Game** preserves a separate Quick Play drive.
+
+## Reading the defense
+
+Tap a numbered receiver before the snap, then pick one of eight hot routes. **Original** restores the playbook route. **Protection** in 11v11 shifts blocking time between lanes. A double team leaves the neighboring blocker more exposed. A sack in a full game costs up to six yards and can give up a safety.
+
+Zone defenders follow the quarterback’s gaze. Look off a safety, then turn back to the intended receiver. **Pump** works once per play and locks the throwing arm for 0.48 seconds. Repeated targets attract extra help. A defender’s response depends on their reaction rating.
+
+## Live It and film
+
+- In **Live It**, tap **Your Turn** on a replay. Snap, read the defense and tap your receiver. The game projects your pass against the recorded tracks. An open completion earns 60 points, matching the original target earns 20 more and release timing can add 20.
+- **Replay** on the results screen shows the previous play. Pick a camera, toggle receiver paths, drag the timeline or cycle through normal, half and quarter speed. **Save** keeps the clip in **Film Room**. The ninth saved clip replaces the oldest. The eight slots are shared across careers and game modes.
+- **Game Day** controls the QB’s gear, sound, announcer, vibration, weather and lighting. Wind affects flight, wet conditions increase drops and bad weather reduces kick odds. Dome games stay dry. Announcer speech uses the iOS system voice.
 
 ## Format and career
 

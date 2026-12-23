@@ -52,13 +52,13 @@ namespace Quarterback
 
         // Each offseason one receiving role and one DB role change clubs.
         // An odd stride permutes all 32 teams without duplicating a player.
-        public static Team ForSeason(int id,int year)
+        public static Team ForSeason(int id,int year,int investment=0)
         {
             if (year<=1) return All[id];
-            return new Team(id,year);
+            return new Team(id,year,investment);
         }
 
-        Team(int id,int year)
+        Team(int id,int year,int investment)
         {
             Team basis=All[id];
             Code=basis.Code;
@@ -70,7 +70,7 @@ namespace Quarterback
             int moves=year-1;
             var form=new System.Random(unchecked(id*437+year*7919));
             int Vary(int value,int cap=4) => System.Math.Clamp(value+form.Next(-cap,cap+1),60,99);
-            Protection=Vary(basis.Protection,9);
+            Protection=System.Math.Clamp(Vary(basis.Protection,9)+investment,60,99);
             Rush=Vary(basis.Rush,9);
             Ratings Adjust(Ratings r) => new Ratings(Vary(r.Speed),Vary(r.Acceleration),Vary(r.Agility));
             for (int i=0;i<5;i++)
@@ -78,12 +78,50 @@ namespace Quarterback
                 int turns=moves/5+(i<moves%5 ? 1 : 0);
                 var receiver=All[(id+turns*(3+i*2))&31];
                 var back=All[(id+turns*(11+i*2))&31];
-                Offense[i]=receiver.Offense[i];
-                Defense[i]=back.Defense[i];
-                Receivers[i]=Adjust(receiver.Receivers[i]);
-                Backs[i]=Adjust(back.Backs[i]);
+                int age=Age(year,i);
+                int generation=(turns+1)/3;
+                string Rookie(string original,int source)
+                {
+                    if(generation==0) return original;
+                    string prefix=original.Split(' ')[0];
+                    int serial=source*5+i;
+                    return $"{prefix} {(char)('A'+serial/16)}. {Surnames[serial%16]} {generation}";
+                }
+                Offense[i]=Rookie(receiver.Offense[i],(id+turns*(3+i*2))&31);
+                Defense[i]=Rookie(back.Defense[i],(id+turns*(11+i*2))&31);
+                Ratings Develop(Ratings r,int bonus)
+                {
+                    int delta=bonus-System.Math.Abs(27-age);
+                    int Grade(int value)=>System.Math.Clamp(Vary(value)+delta+3,60,99);
+                    return new Ratings(Grade(r.Speed),Grade(r.Acceleration),Grade(r.Agility));
+                }
+                Receivers[i]=Develop(receiver.Receivers[i],investment/2);
+                Backs[i]=Develop(back.Backs[i],0);
             }
             Backs[5]=Adjust(basis.Backs[5]);
+        }
+
+        static readonly string[] Surnames={"Young","Vale","Jones","Cole","Bell","Woods","King","Banks",
+            "Nash","Hill","Frost","Stone","Reed","Hall","Gray","Brooks"};
+        public static int Age(int year,int slot)=>21+(year+8-slot)%15;
+
+        public Trait Role(int i)
+        {
+            int n=0;
+            foreach (char ch in Offense[i]) n=(31*n+ch)%997;
+            return (Trait)(n%6);
+        }
+
+        public Movement ReceiverProfile(int i,float spot,double clock)
+        {
+            var r=Receivers[i];
+            Trait role=Role(i);
+            bool special=role==Trait.RedZone && spot>=80 || role==Trait.Clutch && clock<=120;
+            float pace=1+(r.Speed-82)*.005f;
+            float cuts=1+(r.Agility-82)*.012f+(role==Trait.Technician ? .21f : 0);
+            float burst=1+(r.Acceleration-82)*.012f+(special ? .26f : 0);
+            return new Movement(7.6f*pace*(role==Trait.Burner ? 1.07f : 1),18*cuts,16*cuts,
+                1.1f*burst,1/cuts,pace*(role==Trait.Runner ? 1.12f : 1),burst);
         }
 
         // All-time lineups. The offensive order matches the five passing buttons.

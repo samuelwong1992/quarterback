@@ -7,7 +7,6 @@ namespace Quarterback
         bool? pickingAway;
         int homeIndex = 21, awayIndex = 3;
         Rect StartButton => new Rect(Mid-142,466,284,60);
-        Rect KickButton => new Rect(318,4,120,44);
         Rect TeamPanel(bool away)
         {
             float w = Mathf.Min(470,Mid-22);
@@ -101,6 +100,7 @@ namespace Quarterback
             if (inCareer) game.Eleven=career.Eleven;
             game.StartMatch(Team.All[homeIndex],Team.All[awayIndex],inCareer ? career : null);
             field.SetUniforms(game.Match);
+            Kickoff();
         }
 
         void TeamSelect()
@@ -193,14 +193,15 @@ namespace Quarterback
         string MatchScore()
         {
             Match m = game.Match;
-            int t = Mathf.CeilToInt((float)m.Remaining);
-            return (m.Overtime>0 ? "OT " : "")+$"{m.Home.Code} {m.Score}   {t/60}:{t%60:00}   {m.Away.Code} {m.AwayScore}";
+            int t=m.PeriodClock;
+            return $"{m.Home.Code} {m.Score}  {m.Period} {t/60}:{t%60:00}  {m.Away.Code} {m.AwayScore}";
         }
 
         void DriveRecap()
         {
             Match m = game.Match;
-            string title = m.Kicked ? "FIELD GOAL  +3" : game.Drive.Last switch
+            string title = m.SecondHalfKick ? "SECOND HALF KICKOFF" : m.Punted ? "PUNT" : m.Missed ? "MISSED FIELD GOAL" :
+                m.ConversionResult!="" ? m.ConversionResult : m.Kicked ? "FIELD GOAL  +3" : game.Drive.Last switch
             {
                 Outcome.Touchdown => "TOUCHDOWN  +7",
                 Outcome.Interception => "INTERCEPTED",
@@ -251,7 +252,7 @@ namespace Quarterback
             Cell(3,"PLAYS",m.Plays.ToString());
             Cell(4,"COMP / ATT",m.Completions+" / "+m.Attempts);
             Cell(5,"PASS YARDS",m.Yards.ToString("0.#"));
-            Cell(6,"SACKS",m.Sacks.ToString());
+            Cell(6,"SACKS / LOST YD",$"{m.Sacks} / {m.Lost:0}");
             Cell(7,"LONGEST GAIN",m.Longest.ToString("0.#"));
             Cell(8,"COMPLETED DRIVES",m.Drives.ToString());
             Cell(9,"OPPONENT TD",m.AwayTouchdowns.ToString());

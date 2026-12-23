@@ -12,6 +12,11 @@ namespace Quarterback
         public static void AddPurposeString(BuildTarget target, string output)
         {
             if (target != BuildTarget.iOS) return;
+            string projectPath = PBXProject.GetPBXProjectPath(output);
+            var project = new PBXProject();
+            project.ReadFromFile(projectPath);
+            project.AddFrameworkToProject(project.GetUnityFrameworkTargetGuid(), "AVFoundation.framework", false);
+            project.WriteToFile(projectPath);
             string path = Path.Combine(output, "Info.plist");
             var plist = new PlistDocument();
             plist.ReadFromFile(path);

@@ -17,6 +17,7 @@ namespace Quarterback
 
         void HubScreen()
         {
+            career.RestoreOffice();
             Key(HomeButton,"‹  CAREERS",()=>careerView=CareerView.Slots);
             TextAt(new Rect(130,3,width-260,47),
                 $"{Code(career.TeamIndex)}    #{career.Number}   {career.Name}     /     Season {career.Season}",21,Color.white);
@@ -100,12 +101,16 @@ namespace Quarterback
                 Key(CellAt(0,1,457,60),"VIEW LEGACY",()=>{tab=6; page=0;},true);
             else if (career.Finished)
             {
-                Key(CellAt(0,2,457,60),"CHANGE TEAM",()=>{selectedTeam=career.TeamIndex; page=0; careerView=CareerView.Choose;});
-                Key(CellAt(1,2,457,60),"STAY   /   NEXT SEASON",()=>{ career.NextSeason(career.TeamIndex); SaveCareer(); },true);
+                if(career.Years==0) Key(CellAt(0,2,457,60),"FREE AGENCY",()=>{selectedTeam=career.TeamIndex; page=0; careerView=CareerView.Choose;});
+                else TextAt(CellAt(0,2,457,60),$"{career.Years} year under contract",17,Ice);
+                Key(CellAt(1,2,457,60),career.Years>0 ? "NEXT SEASON" : "RE-SIGN",()=>{
+                    selectedTeam=career.TeamIndex;
+                    OpenSheet(Sheet.Offers);
+                },true);
             }
             else
             {
-                Key(CellAt(0,2,457,60),"DEVELOP QB",()=>{tab=1; page=0;});
+                Key(CellAt(0,2,457,60),"SCOUT OPPONENT",()=>OpenSheet(Sheet.Scout));
                 Key(CellAt(1,2,457,60),"PLAY GAME",()=>{
                     homeIndex=career.TeamIndex;
                     awayIndex=career.Opponent;
@@ -148,16 +153,13 @@ namespace Quarterback
             {
                 Rect r=CellAt(0,1,194+i*52,48);
                 Rounded(r,Panel,7);
-                LeftLabel(new Rect(r.x+12,r.y,r.width*.46f,48),$"{i+1}    {team.Offense[i]}",16,colors[i]);
+                LeftLabel(new Rect(r.x+12,r.y,r.width*.46f,48),$"{team.Offense[i]}   /   {Team.Age(career.Season,i)}  {team.Role(i)}",14,colors[i]);
                 Ratings wr=team.Receivers[i];
                 int[] values={wr.Speed,wr.Acceleration,wr.Agility,career.Catches[i],career.Chemistry[i]};
                 for (int j=0;j<5;j++) Label(new Rect(r.x+r.width*(.48f+j*.104f),r.y,r.width*.104f,48),
                     values[j].ToString(),17,j==4 ? Accent : Color.white);
             }
-            TextAt(CellAt(0,1,458,32),"Completions improve placement. Gain up to 6 chemistry per receiver per game.",16,Muted);
-            int changed=(career.Season+3)%5;
-            TextAt(CellAt(0,1,491,30),career.Season==1 ? "Chemistry carries over for returning receivers." :
-                $"New this season    /    {team.Offense[changed]}    •    {team.Defense[changed]}",15,Ice);
+            Key(CellAt(0,1,466,52),"NEWS & CONTRACT",()=>{ desk=0; OpenSheet(Sheet.Press); });
         }
 
         void Pager(string caption,int count)
@@ -290,6 +292,8 @@ namespace Quarterback
                 Fill(r,Panel);
                 TextAt(r,$"S{year.Year}   {Code(year.Club)}   {year.Wins}-{year.Losses}-{year.Ties}    {year.Stats.Yards:0} YD    {year.Result}    /    Champ {Code(year.Champion)}    MVP {Code(year.Mvp)}",16,Color.white);
             }
+            Key(CellAt(0,3,469,50),"TROPHY ROOM",()=>OpenSheet(Sheet.Museum));
+            Key(CellAt(2,3,469,50),"NEWS",()=>{ desk=0; OpenSheet(Sheet.Press); });
             if (!career.Retired) Key(CellAt(1,3,469,50),"RETIRE QB",()=>careerView=CareerView.Retire);
         }
     }

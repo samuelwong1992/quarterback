@@ -247,8 +247,8 @@ namespace Quarterback
             Lineup(false,team);
             TeamInfo(team,TeamPanel(true));
             Key(CellAt(0,2,466,55),"ALL TEAMS",()=>page=0);
-            Key(CellAt(1,2,466,55),signed ? "SIGN FOR NEXT SEASON" : "SIGN & START",()=>{
-                if (signed) career.NextSeason(selectedTeam);
+            Key(CellAt(1,2,466,55),signed ? "VIEW OFFERS" : "SIGN & START",()=>{
+                if (signed) { OpenSheet(Sheet.Offers); return; }
                 else career.Sign(selectedTeam);
                 SaveCareer();
                 tab=page=scoreWeek=0;
