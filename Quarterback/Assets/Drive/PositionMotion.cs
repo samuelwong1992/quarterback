@@ -19,7 +19,7 @@ namespace Quarterback
         bool hadPass;
         static float Ease(float a,float b,float value) => Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,value));
 
-        void PrepareRoster(bool replay)
+        void PrepareRoster(bool replay,bool fullLine=false)
         {
             liveCatch = null;
             hadPass = false;
@@ -27,7 +27,7 @@ namespace Quarterback
             lastViewer = -1;
             var prefab = Resources.Load<GameObject>("Summit54");
             if (!prefab || !SummitMotion.Valid(prefab.GetComponent<Animator>())) return;
-            for (int i=0; i<(replay ? 21 : 13); i++)
+            for (int i=0; i<(replay || fullLine ? 21 : 13); i++)
             {
                 if (roster[i]==null)
                 {
@@ -37,7 +37,7 @@ namespace Quarterback
                 }
                 roster[i].SetActive(true);
                 if (!replay)
-                    Outfit(i,i>=6,i==5 || i==12,false,false);
+                    Outfit(i,(i>=6 && i<=12) || i>=17,i==5 || i>=12,false,false);
             }
         }
 
@@ -389,7 +389,7 @@ namespace Quarterback
         }
 
         // The same lane and clock drive both halves of an exchange.
-        void Exchange(SummitMotion model,bool defense,float time,Vector3 opponent,int lane,ReplayClip clip,int track)
+        void Exchange(SummitMotion model,bool defense,float time,Vector3 opponent,int lane,ReplayClip clip,int track,PassRush rush)
         {
             var root=model.Root;
             float distance=Vector3.Distance(root.position,opponent);
@@ -399,6 +399,7 @@ namespace Quarterback
             Vector3 Path(float clock)
             {
                 clock=Mathf.Max(0,clock);
+                if (rush!=null) return World(rush.At(lane+2,defense,clock));
                 return clip==null ? World(Pocket.At(defense,clock)) : World(clip.At(track,clock));
             }
             int move=(Mathf.FloorToInt(cycle)+lane+6)%3;

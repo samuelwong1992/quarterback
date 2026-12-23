@@ -295,7 +295,8 @@ namespace Quarterback
                 V snap = game.Defense.Players[j];
                 rigs[j+6].backer = Mathf.Abs(snap.X)<11 && snap.Y-game.Drive.Spot<=7;
             }
-            PrepareRoster(false);
+            SetReplayExtras(game.Rush != null);
+            PrepareRoster(false,game.Rush != null);
             if (routeMesh != null) Object.Destroy(routeMesh);
             foreach (Transform child in art) Object.Destroy(child.gameObject);
             var routes = Pivot(art,"Routes",Vector3.zero);

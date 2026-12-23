@@ -108,10 +108,12 @@ namespace Quarterback
             float left = first.x, y = first.y-48;
             for (int i=0; i<3; i++)
                 Segment(new Vector2(left+4+i*11,y+17),new Vector2(left+15+i*11,y-17),Accent,7);
-            Heading(new Rect(left+49,y-31,300,62),"QUARTERBACK",44,Color.white,TextAnchor.MiddleLeft);
+            FitTitle(new Rect(left+45,y-31,CareerButton.x-left-54,62),"QUARTERBACK",44,Color.white);
+            Box(CareerButton,"CAREER",18,Accent,Navy);
+            Box(FormatButton,game.Eleven ? "11 v 11" : "7 v 7",18,Panel,Ice);
             Rect credits = CreditsButton;
             Rounded(credits,Panel,12);
-            Label(credits,"Acknowledgements",16,Ice);
+            Label(credits,"Credits",16,Ice);
 
             DrawMode(MenuOption.QuickPlay,modeArt,Accent,"QUICK PLAY",
                 game.CanResume ? "RESUME DRIVE" : "80-YARD DRIVE",
@@ -335,7 +337,7 @@ namespace Quarterback
                 Fill(r,Panel);
                 Rect field = new Rect(r.x+5,r.y+37,r.width-10,r.height-42);
                 Fill(field,new Color32(13,27,42,255));
-                Heading(new Rect(r.x,r.y,r.width,36),Playbook.Names[play].ToUpperInvariant(),23,Color.white);
+                FitTitle(new Rect(r.x+4,r.y,r.width-8,36),Playbook.Names[play].ToUpperInvariant(),23,Color.white);
                 var routes = game.Card(play);
                 float spot = game.Drive.Spot;
                 float depth = PlayPicker.Depth(routes,spot);
@@ -474,10 +476,10 @@ namespace Quarterback
             }
             if (live)
             {
-                float left = (float)(Gesture.Clock-game.Time);
+                float left = (float)(game.Throw.Limit-game.Time);
                 Color timer = left < 1 ? colors[2] : Accent;
                 Box(new Rect(Mid-58,8,116,52),left.ToString("0.00"),29,Navy,timer);
-                Fill(new Rect(Mid-58,8,116*left/(float)Gesture.Clock,4),timer);
+                Fill(new Rect(Mid-58,8,116*left/(float)game.Throw.Limit,4),timer);
                 if (target >= 0)
                     Fill(new Rect(Mid-58,60,116*(float)(1-(game.Throw.Release-game.Time)/Gesture.Windup),5),colors[target]);
             }

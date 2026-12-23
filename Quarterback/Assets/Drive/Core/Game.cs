@@ -26,6 +26,8 @@ namespace Quarterback
 
         public Route[] Routes { get; private set; }
         public readonly V[] Receivers = new V[5];
+        public bool Eleven;
+        public PassRush Rush { get; private set; }
         public V QB { get; private set; }
         public V Ball { get; private set; }
         public float Height { get; private set; }
@@ -75,7 +77,9 @@ namespace Quarterback
         public void TickMatch(double seconds)
         {
             if (Match == null || State == Phase.Result || seconds <= 0) return;
+            if (BetweenDrives && !Match.Watching) return;
             Match.Tick(seconds);
+            if (Match.Watching) return;
             if (Match.Remaining > 0 || State == Phase.Live || State == Phase.Flight || State == Phase.Run)
                 return;
             if (!BetweenDrives) Match.Record(Drive);
@@ -130,19 +134,21 @@ namespace Quarterback
         {
             float spot = Drive.Spot;
             // Preview cards use baseline timing and never consume a roll.
-            for (int i = 0; i < runners.Length; i++) runners[i] = receiver ?? Movement.Receiver.Roll(physics);
+            for (int i = 0; i < runners.Length; i++)
+                runners[i] = receiver ?? Match?.Home.Receivers[i].Profile(false) ?? Movement.Receiver.Roll(physics);
             Routes = Playbook.Build(play, spot, i => runners[i]);
             Defense = new Defense(shell ?? (Coverage)random.Next(6), spot,
-                coverage ?? Movement.Coverage, coverage == null ? physics : null);
+                coverage ?? Movement.Coverage, coverage == null ? physics : null, coverage == null ? Match?.Away.Backs : null);
             for (int i = 0; i < 5; i++)
             {
                 Receivers[i] = Routes[i].Sample(0,out Velocities[i]);
                 Facing[i] = V.UnitY;
             }
-            QB = Ball = new V(0, spot - 6);
+            QB = Ball = new V(0, spot - 3);
+            Rush = Eleven ? new PassRush(physics,Match?.Home.Protection ?? 82,Match?.Away.Rush ?? 82) : null;
             Height = 2;
             ContestDefender = -1;
-            Throw = new Gesture();
+            Throw = new Gesture(Rush?.Contact ?? Gesture.Clock);
             for (int i = 0; i < closest.Length; i++) closest[i] = float.PositiveInfinity;
             simulated = Time = 0;
             State = Phase.Ready;
@@ -165,7 +171,7 @@ namespace Quarterback
 
         public void Continue()
         {
-            if (State != Phase.Resolution) return;
+            if (State != Phase.Resolution || Match?.Watching == true) return;
             if (BetweenDrives)
             {
                 StartDrive(Match.NextSpot);
@@ -177,7 +183,7 @@ namespace Quarterback
         void Finish(Outcome outcome, float spot = 0)
         {
             Drive.Resolve(outcome, spot, landing.Y);
-            if (Drive.Over) Match?.EndDrive(Drive,false,random);
+            if (Drive.Over) Match?.EndDrive(Drive,false,random,Ball.Y);
             if (Match?.Remaining == 0)
             {
                 if (!Drive.Over) Match.Record(Drive);
@@ -185,6 +191,12 @@ namespace Quarterback
                 return;
             }
             State = Phase.Resolution;
+        }
+
+        public V DropPosition(double seconds)
+        {
+            float drop = Math.Clamp((float)seconds/1.15f,0,1);
+            return new V(0,Drive.Spot-3-3*drop*drop*(3-2*drop));
         }
 
         void Launch()
@@ -296,6 +308,7 @@ namespace Quarterback
                 }
                 float dt = (float)(next - simulated);
                 simulated = Time = next;
+                if (State == Phase.Live) QB = Ball = DropPosition(Time);
                 for (int i = 0; i < 5; i++)
                     if (State != Phase.Run || i != Throw.Target)
                     {

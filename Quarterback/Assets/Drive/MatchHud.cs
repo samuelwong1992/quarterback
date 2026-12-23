@@ -60,6 +60,7 @@ namespace Quarterback
 
         void TeamInput(Vector2 p)
         {
+            if (inCareer) { CareerInput(p); return; }
             if (pickingAway.HasValue)
             {
                 if (HomeButton.Contains(p)) { pickingAway = null; return; }
@@ -104,11 +105,12 @@ namespace Quarterback
         void TeamSelect()
         {
             if (pickingAway.HasValue) { TeamGrid(); return; }
+            if (inCareer) { CareerScreen(); return; }
             BackToMenu();
             Heading(new Rect(0,3,width,50),"CHOOSE TEAMS",36,Color.white);
             Lineup(false,Team.All[homeIndex]);
             Lineup(true,Team.All[awayIndex]);
-            Box(StartButton,"KICK OFF    /    5:00",22,Accent,Navy);
+            Box(StartButton,$"KICK OFF    /    {Match.Duration/60}:00",22,Accent,Navy);
         }
 
         void Lineup(bool away, Team team)
@@ -120,7 +122,7 @@ namespace Quarterback
             Fill(r,Panel);
             Fill(new Rect(r.x,r.y,r.width,4),ink);
             Label(new Rect(r.x,68,r.width,26),away ? "OPPONENT" : "YOUR TEAM",15,ink);
-            for (int dir=-1; dir<=1; dir+=2)
+            if (!inCareer) for (int dir=-1; dir<=1; dir+=2)
             {
                 Rect button = CycleButton(away,dir);
                 Fill(button,Navy);
@@ -129,7 +131,7 @@ namespace Quarterback
             Rect name = TeamName(away);
             Fill(name,Navy);
             FitTitle(new Rect(name.x,94,name.width,37),team.Name.ToUpperInvariant(),23,Color.white);
-            Label(new Rect(name.x,127,name.width,22),"ALL TEAMS",12,ink);
+            Label(new Rect(name.x,127,name.width,22),inCareer && career.TeamIndex >= 0 ? "SIGNED" : "ALL TEAMS",12,ink);
             // Jersey swatch uses the same shirt, helmet and pants as the field.
             float x = r.x+12;
             Fill(new Rect(x,161,58,66),Muted);
@@ -143,11 +145,21 @@ namespace Quarterback
             Fill(new Rect(x,235,58,9),primary);
             Fill(new Rect(x,244,58,6),trim);
             Heading(new Rect(x,252,58,36),team.Code,25,Color.white);
+            void Bar(int y,string title,int rating)
+            {
+                Label(new Rect(x,y,58,20),title+" "+rating,11,ink);
+                Fill(new Rect(x,y+21,58,5),Navy);
+                Fill(new Rect(x,y+21,.58f*rating,5),ink);
+            }
+            Bar(302,"OL",team.Protection);
+            Bar(338,"DL",team.Rush);
             for (int side=0; side<2; side++)
             {
                 float y = 154+side*147;
                 string[] names = side == 0 ? team.Offense : team.Defense;
                 LeftLabel(new Rect(x+70,y,r.width-90,24),side == 0 ? "OFFENSE" : "DEFENSE",14,ink);
+                float stats = r.xMax-99;
+                Label(new Rect(stats,y,96,24),"SPD   ACC   AGI",12,ink);
                 for (int i=0; i<5; i++)
                 {
                     float row = y+24+i*24;
@@ -158,7 +170,18 @@ namespace Quarterback
                         14,side == 0 ? colors[i] : Muted);
                     string fullName = player.Substring(split+1);
                     font.fontSize = 15;
-                    float available = r.width-134;
+                    Ratings grade = side == 0 ? team.Receivers[i] : team.Backs[i];
+                    void Attribute(int column,int value)
+                    {
+                        float start = stats+column*32;
+                        Label(new Rect(start,row,30,18),value.ToString(),12,Color.white);
+                        Fill(new Rect(start+1,row+18,28,3),Navy);
+                        Fill(new Rect(start+1,row+18,.28f*value,3),ink);
+                    }
+                    Attribute(0,grade.Speed);
+                    Attribute(1,grade.Acceleration);
+                    Attribute(2,grade.Agility);
+                    float available = stats-x-121;
                     float needed = font.CalcSize(new GUIContent(fullName)).x;
                     int size = needed > available ? Mathf.FloorToInt(15*available/needed) : 15;
                     LeftLabel(new Rect(x+119,row,available,24),fullName,size,Color.white);
@@ -183,19 +206,27 @@ namespace Quarterback
                 Outcome.Safety => "SAFETY",
                 _ => "TURNOVER ON DOWNS"
             };
-            string defender = m.Home.Defense[(m.AwayPicks+4)%5];
+            Fill(new Rect(Mid-313,90,626,360),Navy);
+            FitTitle(new Rect(Mid-295,98,590,44),title,30,Color.white);
+            Label(new Rect(Mid-300,144,600,32),m.Away.Name+"    /    "+(m.Watching ? "ON OFFENSE   >>" : "DRIVE OVER"),18,Ice);
+            int first = Mathf.Max(0,m.Visible-5);
+            for (int i=first; i<m.Visible; i++)
+            {
+                Rect row = new Rect(Mid-296,181+(i-first)*35,592,32);
+                bool latest = i == m.Visible-1;
+                Fill(row,latest ? Panel : Navy);
+                FitTitle(row,m.Line(i),17,latest ? Accent : Color.white);
+            }
+            if (m.Watching) return;
             string reply = m.LastReply switch
             {
                 Reply.Touchdown => "Touchdown  +7",
                 Reply.FieldGoal => "Field goal  +3",
-                Reply.Interception => "Intercepted by "+defender.Substring(defender.IndexOf(' ')+1),
+                Reply.Interception => "Takeaway",
                 _ => "No score"
             };
             string spot = m.NextSpot == 50 ? "midfield" : m.NextSpot < 50 ? "own "+m.NextSpot : "opp "+(100-m.NextSpot);
-            Fill(new Rect(Mid-302,100,604,240),Navy);
-            Heading(new Rect(0,112,width,78),title,50,Color.white);
-            Label(new Rect(0,198,width,42),m.Away.Name+"   /   "+reply,19,Ice);
-            Label(new Rect(0,261,width,40),"Next drive starts at "+spot,20,Accent);
+            Label(new Rect(0,354,width,35),reply+"    /    Next drive at "+spot,18,Ice);
             Box(Action,"NEXT DRIVE",22,Accent,Navy);
         }
 
@@ -225,7 +256,7 @@ namespace Quarterback
             Cell(9,"OPPONENT TD",m.AwayTouchdowns.ToString());
             Cell(10,"OPPONENT FG",m.AwayFieldGoals.ToString());
             Cell(11,"TAKEAWAYS",m.AwayPicks.ToString());
-            Box(Action,"REMATCH",22,Accent,Navy);
+            Box(Action,inCareer ? "CAREER" : "REMATCH",22,Accent,Navy);
         }
     }
 }

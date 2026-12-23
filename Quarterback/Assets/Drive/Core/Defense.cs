@@ -19,11 +19,12 @@ namespace Quarterback
         public readonly Back[] Backs = new Back[6];
         readonly Movement[] profiles = new Movement[6];
 
-        public Defense(Coverage shell, float spot, Movement settings, Random physics = null)
+        public Defense(Coverage shell, float spot, Movement settings, Random physics = null, Ratings[] grades = null)
         {
             for (int i = 0; i < Backs.Length; i++)
             {
-                profiles[i] = physics == null ? settings : settings.Roll(physics);
+                profiles[i] = grades != null ? grades[i].Profile(true) :
+                    physics == null ? settings : settings.Roll(physics);
                 Backs[i].ClearRead();
                 Backs[i].Facing = -V.UnitY;
             }

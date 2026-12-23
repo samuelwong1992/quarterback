@@ -3,7 +3,38 @@ using System.Numerics;
 
 namespace Quarterback
 {
-    // Presentation only. The sack clock and pass contests remain in Game.
+    // A rush lane has a contested block, an escape around the shoulder and a run to the QB.
+    public sealed class PassRush
+    {
+        readonly float[] release = new float[5], travel = new float[5];
+        public float Contact { get; private set; } = float.PositiveInfinity;
+        public PassRush(Random rng, int protection, int rush)
+        {
+            for (int i=0; i<5; i++)
+            {
+                float block = protection + rng.Next(-14,15);
+                float power = rush + rng.Next(-14,15);
+                release[i] = Math.Max(1.35f,2.2f+(block-power)*.03f+2.9f*(float)rng.NextDouble());
+                travel[i] = (Escape(i)-Target).Length()/(5+power*.017f);
+                Contact = Math.Min(Contact,release[i]+travel[i]);
+            }
+        }
+
+        static readonly Vector2 Target = new Vector2(0,-5.2f);
+        static float Side(int i) => i < 2 ? -1 : 1;
+        static Vector2 Escape(int i) => new Vector2((i-2)*1.55f+Side(i)*.78f,-1.65f);
+        public Vector2 At(int i, bool defense, float time)
+        {
+            float progress = Math.Min(1,time/release[i]);
+            var blocker = new Vector2((i-2)*1.55f,-1.65f*progress);
+            if (!defense) return blocker;
+            var engaged = blocker+new Vector2(0,1.55f-.55f*Math.Min(1,time/.4f));
+            if (progress < 1)
+                return Vector2.Lerp(engaged,Escape(i),Math.Max(0,(progress-.78f)/.22f));
+            return Vector2.Lerp(Escape(i),Target,Math.Clamp((time-release[i])/travel[i],0,1));
+        }
+    }
+
     public static class Pocket
     {
         static float Ease(float t)

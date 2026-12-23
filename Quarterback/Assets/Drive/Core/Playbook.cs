@@ -10,7 +10,11 @@ namespace Quarterback
             "All Hitch", "Spacing", "Double Slant", "Middle Hi-Lo", "Y Shallow", "Texas Angle",
             "Cross Under", "Strong Curl", "Slot Quick", "Snag",
             "Hoss", "Sail", "Y Corner", "Stick Nod", "Post Wheel", "Scissors", "Trail Shake",
-            "Levels Switch", "Corner Up", "Mills" };
+            "Levels Switch", "Corner Up", "Mills",
+            "Speed Out", "Dig Return", "Double Post", "Quick Stick", "Twin Curls", "Slot Fade",
+            "Drag Pair", "Bench", "Yankee", "Pivot", "Drive", "Wheel Right",
+            "Arrow", "High Cross", "Post Corner", "Hank", "Duo Outs", "Sluggo",
+            "Spot Left", "Option Dig", "Seam Split" };
         public static readonly float[] Starts = { -20, -10, 4, 11, 20 };
 
         public static Route[] Build(int play, float spot, Movement settings) =>
@@ -34,6 +38,8 @@ namespace Quarterback
             Route Post(int i, float x) => Break(i,10,x,28);
             Route DoubleMove(int i, V first, V second, V finish) =>
                 new Route(settings(i),Ending.Cross,spot,Starts[i],first,second,finish);
+            Route Pivot(int i, int side) => DoubleMove(i,new V(Starts[i],3),
+                new V(Starts[i]-4*side,5),new V(Starts[i]+6*side,5));
             switch (play)
             {
                 case 0: return new[] { Left(), Across(1,4,21), Across(2,5,-21), Break(3,10,24,26), Flat(4,1) };
@@ -75,6 +81,30 @@ namespace Quarterback
                 case 28: return new[] { Left(), Straight(1,6), Across(2,4,-20),
                     DoubleMove(3,new V(11,7),new V(22,14),new V(22,36)), Slant(4,3) };
                 case 29: return new[] { Post(0,1), Across(1,11,17), Across(2,3,-22), Straight(3), Curl(4) };
+                case 30: return new[] { Across(0,4,-25), Straight(1,6), Across(2,3,-10), Straight(3), Across(4,4,25) };
+                case 31: return new[] { Curl(0), Across(1,12,14), Pivot(2,1), Straight(3), Flat(4,1) };
+                case 32: return new[] { Post(0,-5), Post(1,9), Across(2,5,-20), Outlet(), Curl(4) };
+                case 33: return new[] { Slant(0,-7), Flat(1,-1), Straight(2,4), Straight(3,5), Slant(4,3) };
+                case 34: return new[] { Left(), Curl(1), Flat(2,-1), Curl(3), Right() };
+                case 35: return new[] { Straight(0,4), Break(1,4,-23,33), Across(2,8,-16), Straight(3), Curl(4) };
+                case 36: return new[] { Across(0,3,10), Straight(1), Straight(2,6), Straight(3), Across(4,5,-15) };
+                case 37: return new[] { Across(0,6,-25), Corner(1,-1), Straight(2,5), Corner(3,1), Across(4,6,25) };
+                case 38: return new[] { Post(0,8), Flat(1,-1), Straight(2,6), Across(3,15,-21), Right() };
+                case 39: return new[] { Left(), Pivot(1,-1), Straight(2,7), Pivot(3,1), Straight(4,5) };
+                case 40: return new[] { Across(0,4,20), Across(1,11,19), Corner(2,-1), Outlet(), Right() };
+                case 41: return new[] { Curl(0), Straight(1), Across(2,4,-18),
+                    DoubleMove(3,new V(17,1),new V(24,5),new V(24,36)), Post(4,0) };
+                case 42: return new[] { Flat(0,-1), Slant(1,4), Flat(2,1), Straight(3,6), Slant(4,8) };
+                case 43: return new[] { Straight(0,6), Break(1,6,21,17), Across(2,4,-21), Curl(3), Right() };
+                case 44: return new[] { DoubleMove(0,new V(-20,9),new V(-12,16),new V(-25,30)),
+                    Flat(1,-1), Straight(2,7), Across(3,12,-12), Right() };
+                case 45: return new[] { Straight(0,7), Flat(1,-1), Straight(2,5), Outlet(), Straight(4,7) };
+                case 46: return new[] { Left(), Across(1,9,-24), Across(2,5,-14), Across(3,9,24), Right() };
+                case 47: return new[] { Curl(0), Across(1,6,15), Flat(2,-1), Straight(3,5),
+                    DoubleMove(4,new V(20,3),new V(15,8),new V(15,37)) };
+                case 48: return new[] { Break(0,2,-14,5), Corner(1,-1), Flat(2,-1), Straight(3,6), Right() };
+                case 49: return new[] { Left(), Pivot(1,-1), Across(2,10,22), Across(3,4,-12), Curl(4) };
+                case 50: return new[] { Curl(0), Break(1,6,-4,34), Across(2,4,-15), Break(3,6,5,34), Flat(4,1) };
                 default: throw new ArgumentOutOfRangeException(nameof(play));
             }
         }

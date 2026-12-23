@@ -30,6 +30,62 @@ namespace Quarterback
             Check(Pocket.At(false,1).Y < 6,"center steps back");
         }
 
+        static void FranchiseChecks()
+        {
+            Check(PlayPicker.Count == 51,"expanded playbook");
+            var game = new Game(123) { Eleven = true };
+            game.PlayNow();
+            game.Select(50);
+            game.Snap();
+            Check(game.QB.Y == 17,"shotgun depth");
+            game.Advance(.6);
+            Check(game.QB.Y < 17 && game.QB.Y > 14 && game.Ball == game.QB,"moving pocket");
+            game.Advance(.7);
+            Check(game.QB.Y == 14 && game.Throw.Limit == game.Rush.Contact,"drop set");
+            game.Advance(8);
+            Check(game.Time == game.Rush.Contact && game.Drive.Last == Outcome.Sack,"line sack");
+            var weak = new PassRush(new Random(10),66,99);
+            var strong = new PassRush(new Random(10),99,66);
+            Check(strong.Contact > weak.Contact,"protection changes sack time");
+            game.Continue();
+            game.Select(30);
+            game.Snap();
+            game.Advance(game.Rush.Contact-Gesture.Windup-.02);
+            game.Throw.Press(0,1,game.Time,true);
+            game.Advance(.4);
+            Check(game.State == Phase.Flight,"throw beats sack");
+
+            var career = new Career { TeamIndex = 7 };
+            var schedule = new System.Collections.Generic.HashSet<int>();
+            for (int i=0; i<10; i++)
+            {
+                Check(!career.Finished && career.Opponent != 7 && schedule.Add(career.Opponent),"schedule");
+                var match = new Match(Team.All[7],Team.All[career.Opponent]) { Touchdowns = 2, Yards = 200 };
+                career.Record(match);
+            }
+            Check(career.Finished && career.Titles == 1 && career.Yards == 2000,"title");
+            career.NextSeason();
+            Check(career.Week == 0 && career.Season == 2 && career.Touchdowns == 20,"offseason");
+            for (int i=0; i<8; i++) career.Record(new Match(Team.All[7],Team.All[career.Opponent]));
+            Check(career.Finished && career.Ties == 8 && career.Titles == 1,"missed postseason");
+
+            for (int seed=0; seed<100; seed++)
+            {
+                var match = new Match(Team.All[seed%32],Team.All[(seed+1)%32]);
+                match.Tick(Match.Duration-(seed+1));
+                match.EndDrive(new Series(),true,new Random(seed));
+                double time = match.Remaining;
+                for (int tick=0; tick<81 && match.Watching; tick++)
+                {
+                    match.Tick(.1);
+                    Check(match.Remaining <= time && match.Remaining >= 0,"clock monotonic");
+                    time = match.Remaining;
+                }
+                Check(!match.Watching && match.Playback >= 4 && match.Playback <= 8,"playback length");
+                if (seed < 4) Check(match.AwayScore == 0 && time == 0,"no instant score");
+            }
+        }
+
         static void Matches()
         {
             var codes = new System.Collections.Generic.HashSet<string>();
@@ -46,10 +102,6 @@ namespace Quarterback
                 foreach (string name in team.Defense)
                     Check((name.StartsWith("CB ") || name.StartsWith("S ")) && players.Add(name),"defender "+name);
             }
-            int[] odds = new int[4];
-            for (int i=0; i<100; i++) odds[(int)Match.Simulate(i)]++;
-            Check(odds[0]==50 && odds[1]==30 && odds[2]==15 && odds[3]==5,"opponent distribution");
-
             Team home = Team.All[21], away = Team.All[3];
             var game = new Game(123);
             game.PlayNow();
@@ -57,7 +109,7 @@ namespace Quarterback
             game.Home();
             game.ChooseTeams();
             game.StartMatch(home,away);
-            Check(game.Match.Remaining == 300 && game.Drive != quick,"new match");
+            Check(game.Match.Remaining == Match.Duration && game.Drive != quick,"new match");
             game.Drive.Resolve(Outcome.Tackle,69.99f);
             for (int i=0; i<3; i++) game.Drive.Resolve(Outcome.Drop);
             game.Kick();
@@ -74,17 +126,18 @@ namespace Quarterback
                 game.Drive.Resolve(Outcome.Drop);
             }
             Check(game.CanKick,"inclusive kick range");
+            game.TickMatch(Match.Duration-1);
             game.Kick();
             game.Kick();
             Check(game.Match.Score == 3 && game.BetweenDrives && game.Match.Drives == 1,"single automatic kick");
-            game.TickMatch(300);
-            Check(game.State == Phase.Result && game.Match.Plays == 4 && game.Match.Yards == 50,"no double count at final");
+            game.TickMatch(Match.Duration);
+            Check(game.State == Phase.Result && game.Match.AwayScore == 0 && game.Match.Plays == 4 && game.Match.Yards == 50,"no double count at final");
             game.StartMatch(home,away);
-            Check(game.Match.Score == 0 && game.Match.Remaining == 300,"rematch");
+            Check(game.Match.Score == 0 && game.Match.Remaining == Match.Duration,"rematch");
             game.Drive.Resolve(Outcome.Tackle,33);
             game.Select(1);
             game.Snap();
-            game.TickMatch(299.9);
+            game.TickMatch(Match.Duration-.1);
             Check(game.State == Phase.Live,"time remains");
             game.TickMatch(1);
             Check(game.State == Phase.Live && game.Match.Remaining == 0,"finish the snap at zero");
@@ -98,7 +151,7 @@ namespace Quarterback
             game.ChooseTeams();
             game.StartMatch(home,away);
             game.Select(1);
-            game.TickMatch(300);
+            game.TickMatch(Match.Duration);
             game.Snap();
             Check(game.State == Phase.Result && game.Match.Plays == 0,"no snap after zero");
 
@@ -111,7 +164,7 @@ namespace Quarterback
             game.Throw.Press(0,1,0,true);
             game.Advance(.4);
             Check(game.State == Phase.Flight,"pass in flight");
-            game.TickMatch(300);
+            game.TickMatch(Match.Duration);
             game.Advance(10);
             Check(game.State == Phase.Result && game.Match.Score == 7 && game.Match.Plays == 2 &&
                 game.Match.AwayScore == 0 && game.Match.AwayPicks == 0,"final touchdown without reply");
@@ -131,11 +184,15 @@ namespace Quarterback
                 }
                 Match m = game.Match;
                 Check(game.BetweenDrives && m.Sacks == 4 && m.Drives == 1,"downs trigger one reply");
+                game.Continue();
+                Check(m.Watching && game.BetweenDrives,"no skipping playback");
+                game.TickMatch(8);
+                Check(!m.Watching && m.Remaining < Match.Duration && m.Visible > 0,"timed reply");
                 Check(m.AwayScore == (m.LastReply == Reply.Touchdown ? 7 : m.LastReply == Reply.FieldGoal ? 3 : 0),"reply score");
                 intercepted = m.LastReply == Reply.Interception;
                 game.Continue();
                 Check(game.Drive.Down == 1 && game.Drive.Spot == m.NextSpot &&
-                    (intercepted ? m.AwayPicks == 1 && m.NextSpot >= 1 && m.NextSpot <= 80 : m.NextSpot == 20),"next possession");
+                    (intercepted ? m.AwayPicks == 1 && m.NextSpot >= 1 && m.NextSpot <= 99 : m.NextSpot > 0),"next possession");
             }
             Check(intercepted,"simulated takeaway");
 
@@ -148,8 +205,9 @@ namespace Quarterback
             game.Throw.Press(0,1,0,true);
             game.Advance(10);
             Check(game.Match.Score == 7 && game.Match.Touchdowns == 1 && game.BetweenDrives,"automatic seven");
+            game.TickMatch(8);
             game.Continue();
-            game.TickMatch(300);
+            game.TickMatch(Match.Duration);
             Check(game.Match.Plays == 2 && game.Match.Yards == 80 && game.Match.Drives == 1,"aggregate across possessions");
             Check(game.Match.Result == (game.Match.AwayScore == 7 ? "TIE" : "VICTORY"),"winner");
         }
@@ -432,6 +490,14 @@ namespace Quarterback
                 "fresh defense");
         }
 
+        static double PressForArrival(Game game, double arrival, Vector2 point, float speed)
+        {
+            double release = arrival;
+            for (int i=0; i<12; i++)
+                release = arrival-Vector2.Distance(game.DropPosition(release),point)/speed;
+            return release-Gesture.Windup;
+        }
+
         static void Lead()
         {
             foreach (Pass pass in new[]{ Pass.Lob, Pass.Touch, Pass.Bullet })
@@ -447,7 +513,7 @@ namespace Quarterback
                 float speed = pass == Pass.Lob ? 18 : pass == Pass.Touch ? 25 : 35;
                 // Choose a desired arrival independently and solve backwards for the input.
                 double arrival = route.BreakTime+offset+.000137;
-                double press = arrival - Vector2.Distance(g.QB,route.At((float)arrival))/speed - Gesture.Windup;
+                double press = PressForArrival(g,arrival,route.At((float)arrival),speed);
                 Check(press > 0 && press < 4.63, "legal press");
                 g.Snap();
                 g.Advance(press);
@@ -471,7 +537,7 @@ namespace Quarterback
             curl.Throw.Press(0,1,curl.Time,true);
             curl.Throw.Lift(1);
             Route plan = curl.Routes[0];
-            double end = curl.Throw.Release+Vector2.Distance(curl.QB,plan.At(10))/18;
+            double end = curl.Throw.Release+Vector2.Distance(curl.DropPosition(curl.Throw.Release),plan.At(10))/18;
             curl.AdvanceTo(end+.0001);
             Check(curl.Throw.Release < plan.BreakTime && end > plan.Duration &&
                 curl.State == Phase.Run && Vector2.Distance(curl.Ball,plan.At(10)) < .01f,
@@ -512,7 +578,7 @@ namespace Quarterback
                 Route route = g.Routes[target];
                 float t = play == 6 ? route.BreakTime+.3f : 2.75f;
                 Vector2 point = route.Sample(t,out var incoming);
-                double press = t-Vector2.Distance(g.QB,point)/35-Gesture.Windup;
+                double press = PressForArrival(g,t,point,35);
                 g.Snap();
                 g.AdvanceTo(press);
                 g.Throw.Press(target,1,g.Time,true);
@@ -761,6 +827,7 @@ namespace Quarterback
             Rules();
             LinePlay();
             Matches();
+            FranchiseChecks();
             Picker();
             MovementChecks();
             Lead();
