@@ -87,9 +87,9 @@ namespace Quarterback
         {
             const float gap = 12;
             float w = Mathf.Min(312,(width-40-2*gap)/3);
-            float h = w*4/3;
+            float h = Mathf.Min(370,w*4/3);
             float left = Mid-(3*w+2*gap)/2;
-            return new Rect(left+(int)option*(w+gap),(H-h)/2+34,w,h);
+            return new Rect(left+(int)option*(w+gap),(H-h)/2+13,w,h);
         }
 
         Rect Action => new Rect(Mid-116, game.State == Phase.Result ? 453 : game.BetweenDrives ? 399 : 370, 232, 66);
@@ -168,6 +168,7 @@ namespace Quarterback
             view.nearClipPlane = .08f;
             view.farClipPlane = 180;
             field = new Field();
+            SetupStadium();
             right = PlayerPrefs.GetInt(PadSideKey) == 1;
             transform.SetPositionAndRotation(new Vector3(0,8,4),Quaternion.Euler(12,0,0));
             sensor = AttitudeSensor.current;
@@ -305,7 +306,7 @@ namespace Quarterback
             // Use the visibility from the last rendered frame for the initial press.
             // Process transitions in event order before advancing to the frame boundary.
             Phase shown = game.State;
-            if (!confirmingQuit) game.TickMatch(Time.unscaledDeltaTime);
+            if (!confirmingQuit && (sheet==Sheet.Closed || sheet==Sheet.Plan || sheet==Sheet.Routes)) TickBroadcast();
             RecordFinal();
             if (game.State != shown)
             {
@@ -325,6 +326,11 @@ namespace Quarterback
                 Pointer(shown, mouse.lastUpdateTime, -2, mouse.position.ReadValue(),
                     mouse.leftButton.wasPressedThisFrame, mouse.leftButton.wasReleasedThisFrame);
 
+            if (sheet!=Sheet.Closed)
+            {
+                if(sheet==Sheet.Film) FilmUpdate();
+                return;
+            }
             if ((game.State == Phase.LiveIt && clip == null) || game.State == Phase.Playbook)
             {
                 var scroll = game.State == Phase.LiveIt ? replayScroll : picker;
@@ -340,6 +346,7 @@ namespace Quarterback
             if (OnField)
             {
                 Look();
+                game.LookX=Mathf.Clamp(transform.forward.x*1.6f,-1,1);
                 game.AdvanceTo(Time.realtimeSinceStartupAsDouble);
                 if (game.State==Phase.Playbook) return; // Overtime reset the participants.
                 transform.position = Field.World(game.QB,QuarterbackEyeHeight);
@@ -352,6 +359,13 @@ namespace Quarterback
         void Pointer(Phase shown, double timestamp, int id, Vector2 screen, bool down, bool up, bool canceled = false)
         {
             Vector2 p = GuiPoint(screen);
+            if(sheet!=Sheet.Closed)
+            {
+                if(sheet==Sheet.Film && FilmScrub(p,down,id,up)) return;
+                if(down) CareerInput(p);
+                return;
+            }
+            if(!confirmingQuit && down && shown==game.State && ToolPress(shown,p)) return;
             if (confirmingQuit)
             {
                 if (down && ResumeGame.Contains(p)) confirmingQuit=false;
@@ -423,21 +437,13 @@ namespace Quarterback
             }
             if (shown == Phase.Playbook && game.State == shown)
             {
-                if (down && game.CanKick && KickButton.Contains(p))
-                {
-                    picker.Cancel();
-                    game.Kick();
-                    return;
-                }
                 if (!picker.Pointer(id,p.x,p.y,timestamp,down,up,canceled)) return;
                 p.y -= PlayPicker.Top;
                 for (int slot = 0; slot < PlayPicker.Count; slot++)
                 {
                     if (!Card(slot).Contains(p)) continue;
                     game.Select(PlayPicker.PlayAt(slot));
-                    transform.position = Field.World(game.QB,QuarterbackEyeHeight);
-                    ResetView();
-                    field.Align(game);
+                    StartCamera();
                     break;
                 }
                 return;
@@ -472,7 +478,10 @@ namespace Quarterback
             {
                 if (Action.Contains(p))
                 {
-                    if (game.State == Phase.Resolution) game.Continue();
+                    if (game.State == Phase.Resolution)
+                    {
+                        game.Continue();
+                    }
                     else if (game.Match != null && inCareer)
                     {
                         ReturnToHub();

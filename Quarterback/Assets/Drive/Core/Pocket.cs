@@ -6,7 +6,7 @@ namespace Quarterback
     // A rush lane has a contested block, an escape around the shoulder and a run to the QB.
     public sealed class PassRush
     {
-        readonly float[] release = new float[5], travel = new float[5];
+        readonly float[] baseline=new float[5], release = new float[5], travel = new float[5];
         public float Contact { get; private set; } = float.PositiveInfinity;
         public PassRush(Random rng, int protection, int rush)
         {
@@ -14,9 +14,29 @@ namespace Quarterback
             {
                 float block = protection + rng.Next(-14,15);
                 float power = rush + rng.Next(-14,15);
-                release[i] = Math.Max(1.35f,2.2f+(block-power)*.03f+2.9f*(float)rng.NextDouble());
+                baseline[i] = Math.Max(1.35f,2.2f+(block-power)*.03f+2.9f*(float)rng.NextDouble());
                 travel[i] = (Escape(i)-Target).Length()/(5+power*.017f);
-                Contact = Math.Min(Contact,release[i]+travel[i]);
+            }
+            Set(Protection.Balanced);
+        }
+
+        public void Set(Protection plan)
+        {
+            Contact=float.PositiveInfinity;
+            for (int i=0;i<5;i++)
+            {
+                float shift=plan switch
+                {
+                    Protection.Left=>(2-i)*.38f,
+                    Protection.Right=>(i-2)*.38f,
+                    Protection.Edges=>Math.Abs(i-2)==2 ? .8f : -.5f,
+                    Protection.Interior=>Math.Abs(i-2)==2 ? -.75f : .5f,
+                    Protection.DoubleLeft=>i==0 ? 1.55f : i==1 ? -.9f : -.15f,
+                    Protection.DoubleRight=>i==4 ? 1.55f : i==3 ? -.9f : -.15f,
+                    _=>0
+                };
+                release[i]=Math.Max(1.05f,baseline[i]+shift);
+                Contact=Math.Min(Contact,release[i]+travel[i]);
             }
         }
 

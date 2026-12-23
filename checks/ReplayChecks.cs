@@ -18,7 +18,7 @@ static class ReplayChecks
             File.ReadAllText(Path.Combine(directory,"index.json")),options);
         Require(index.Valid(),directory);
         var categories = new bool[ReplayLibrary.Categories.Length];
-        int total = 0;
+        int total = 0, correct=0;
         foreach (var g in index.games)
         {
             categories[g.category] = true;
@@ -32,6 +32,9 @@ static class ReplayChecks
             int n = 0;
             foreach (var clip in game.plays)
             {
+                int score=Challenge.Grade(clip,clip.target,clip.release,out string outcome);
+                Require(score==0 || score==100,outcome);
+                if(score==100) correct++;
                 Require(clip.Situation != "OTHER",clip.context);
                 var row = doc.RootElement.GetProperty("plays")[n++];
                 bool full = row.GetProperty("fullPlay").GetBoolean();
@@ -45,6 +48,8 @@ static class ReplayChecks
             }
             total += g.count;
         }
+        Console.WriteLine($"Challenge benchmark: {correct} of {total} original throws graded open.");
+        Require(correct>0,"no successful original throws");
         Require(Array.TrueForAll(categories,x=>x),"empty replay category");
         Console.WriteLine($"Validated {index.games.Length} games with {total} plays in {directory}.");
     }

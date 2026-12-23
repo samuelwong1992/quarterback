@@ -127,6 +127,17 @@ namespace Quarterback
 
         void ReplayInput(int id, Vector2 p, double timestamp, bool down, bool up, bool canceled)
         {
+            if(challengeMode)
+            {
+                if(!motion && down && Pad.Contains(p)) stickId=id;
+                else if(down) DecisionInput(p);
+                if(id==stickId)
+                {
+                    stick=Vector2.ClampMagnitude((p-Pad.center)/52,1);
+                    if(up){stickId=-1;stick=Vector2.zero;}
+                }
+                return;
+            }
             if (clip == null)
             {
                 if (down && HomeButton.Contains(p))
@@ -165,6 +176,7 @@ namespace Quarterback
             }
             if (down)
             {
+                if(TryButton.Contains(p)) { BeginDecision(clip); return; }
                 for (int i=0; i<perspectives.Length; i++)
                 {
                     if (!PerspectiveButton(i).Contains(p)) continue;
@@ -216,6 +228,7 @@ namespace Quarterback
             float eyeHeight = viewer == 0 ? QuarterbackEyeHeight : ReceiverEyeHeight;
             transform.position = Field.World(clip.At(viewer,elapsed),eyeHeight);
             field.Replay(clip,elapsed,viewer);
+            if(challengeMode) DecisionBall();
         }
 
         void ReplayHud()
@@ -277,7 +290,9 @@ namespace Quarterback
                 if (RowCount == 0) Label(new Rect(0,225,width,60),"No valid replay files",20,Muted);
                 return;
             }
+            if(challengeMode){ DecisionHud(); return; }
             LookControls();
+            Box(TryButton,"YOUR TURN",17,Accent,Navy);
             Box(new Rect(148,8,width-296,52),clip.title,17,Navy,Color.white);
             for (int i=0; i<perspectives.Length; i++)
             {

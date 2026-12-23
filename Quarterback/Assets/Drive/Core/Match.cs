@@ -19,6 +19,8 @@ namespace Quarterback
         {
             if (Week<=18 || Remaining>0 || Score!=AwayScore || Watching) return false;
             Started=false;
+            Timeouts=2;
+            Stopped=false;
             Overtime++;
             Remaining=120;
             return true;
@@ -29,8 +31,40 @@ namespace Quarterback
         public int AwayTouchdowns, AwayFieldGoals, AwayPicks;
         public int Plays, Attempts, Completions, Sacks;
         public float Yards, Longest;
-        public int Score => Touchdowns*7 + FieldGoals*3;
-        public int AwayScore => AwayTouchdowns*7 + AwayFieldGoals*3;
+        public bool SecondHalfKick { get; private set; }
+        public bool Punted, Missed, GoTwo, Hurry, Stopped;
+        public bool Conversion { get; internal set; }
+        public string ConversionResult="";
+        public int Timeouts=3, Bonus, Safeties;
+        public float Lost;
+        public Weather Conditions;
+        public int Wind;
+        public bool Night;
+        public Coverage Preferred => (Coverage)((Away.Rush+Away.Protection)%6);
+        public int Quarter => Overtime>0 ? 5 : Math.Clamp(5-(int)Math.Ceiling(Remaining/150),1,4);
+        public int PeriodClock => (int)Math.Ceiling(Overtime>0 ? Remaining : Remaining-(4-Quarter)*150);
+        public string Period => Overtime>0 ? "OT"+Overtime : "Q"+Quarter;
+        public double KickOdds(float spot,bool away=false) => Math.Clamp(.97-Math.Pow((100-spot)/50,3)*.8-
+            (Conditions==Weather.Wind ? .13 : Conditions==Weather.Rain || Conditions==Weather.Snow ? .06 : 0)
+            +((away ? Away : Home).Protection-82)*.002,.08,.99);
+        public void Timeout()
+        {
+            if (Timeouts<=0 || Stopped || Watching || Conversion || Finalized) return;
+            Timeouts--;
+            Stopped=true;
+        }
+        internal void AfterPlay(Outcome outcome,bool atBreak=false)
+        {
+            Stopped=outcome!=Outcome.Sack && outcome!=Outcome.Tackle && outcome!=Outcome.Kneel;
+            if (outcome==Outcome.Kneel && !atBreak)
+            {
+                double stop=Overtime>0 ? 0 : Remaining>450 ? 450 : Remaining>420 ? 420 :
+                    Remaining>300 ? 300 : Remaining>150 ? 150 : Remaining>120 ? 120 : 0;
+                Tick(Math.Min(35,Remaining-stop));
+            }
+        }
+        public int Score => Touchdowns*7 + FieldGoals*3+Bonus;
+        public int AwayScore => AwayTouchdowns*7 + AwayFieldGoals*3+Safeties*2;
         public Reply LastReply { get; private set; }
         public int NextSpot { get; private set; } = 20;
         public bool Kicked { get; private set; }
@@ -46,7 +80,18 @@ namespace Quarterback
             Away = career==null ? away : career.Club(Array.IndexOf(Team.All,away));
         }
 
-        internal void BeginDrive() => Kicked = false;
+        internal void BeginDrive()
+        {
+            SecondHalfKick=false;
+            Kicked=Punted=Missed=GoTwo=false;
+            Stopped=true;
+            ConversionResult="";
+        }
+        void Clock(double next)
+        {
+            if (Overtime==0 && Remaining>300 && next<=300) Timeouts=3;
+            Remaining=Math.Max(0,next);
+        }
         readonly List<(double clock, string text)> feed = new();
         double elapsed;
         Reply pending;
@@ -60,12 +105,12 @@ namespace Quarterback
         {
             if (!Watching)
             {
-                Remaining = Math.Max(0,Remaining-seconds);
+                Clock(Remaining-seconds);
                 return;
             }
             elapsed += seconds;
             while (Visible < feed.Count && elapsed >= Playback*Visible/feed.Count)
-                Remaining = feed[Visible++].clock;
+                Clock(feed[Visible++].clock);
             if (elapsed < Playback) return;
             Watching = false;
             LastReply = pending;
@@ -90,19 +135,39 @@ namespace Quarterback
             Record(drive);
             Drives++;
             Kicked = kick;
-            if (kick) FieldGoals++;
+            if (kick && !Missed) FieldGoals++;
+            else if (drive.Last==Outcome.Safety) Safeties++;
             else if (drive.Last == Outcome.Touchdown) Touchdowns++;
             else if (drive.Last == Outcome.Interception) Picks++;
 
-            if (Remaining == 0) return; // No time for an opposing possession.
+            if (Remaining == 0 || Remaining==300) return;
+            OpponentPossession(drive,kick,random,pickSpot);
+        }
+
+        internal void ReceiveKickoff(Random random)
+        {
+            BeginDrive();
+            SecondHalfKick=true;
+            OpponentPossession(null,false,random,0);
+        }
+
+        void OpponentPossession(Series drive,bool kick,Random random,float pickSpot)
+        {
             Watching = true;
             elapsed = Visible = 0;
             feed.Clear();
             pending = Reply.NoScore;
             nextSpot = 20;
             double clock = Remaining;
+            double floor=Remaining>300 ? 300 : 0;
             int spot = 20;
-            if (!kick && drive.Last != Outcome.Touchdown && drive.Last != Outcome.Safety)
+            if (Punted)
+            {
+                int end=(int)drive.Spot+random.Next(34,54);
+                spot=end>=100 ? 20 : 100-end;
+            }
+            else if (Missed) spot=Math.Clamp(107-(int)drive.Spot,20,99);
+            else if (drive!=null && !kick && drive.Last != Outcome.Touchdown && drive.Last != Outcome.Safety)
             {
                 float turnover = drive.Last == Outcome.Interception ? pickSpot : drive.Spot;
                 if (turnover < 100) spot = Math.Clamp(100-(int)Math.Round(turnover),1,99);
@@ -110,25 +175,28 @@ namespace Quarterback
             int marker = Math.Min(100,spot+10), down = 1;
             void Add(string description)
             {
-                int t = (int)Math.Ceiling(clock);
-                feed.Add((clock, $"{t/60}:{t%60:00}    {down} & {marker-spot}    {(spot <= 50 ? "Own "+spot : "Opp "+(100-spot))}    {description}"));
+                int quarter=Overtime>0 ? 5 : Math.Clamp(5-(int)Math.Ceiling((clock+.00001)/150),1,4);
+                int t = (int)Math.Ceiling(quarter==5 ? clock : clock-(4-quarter)*150);
+                feed.Add((clock, $"{(quarter==5 ? "OT" : "Q"+quarter)} {t/60}:{t%60:00}    {down} & {marker-spot}    {(spot <= 50 ? "Own "+spot : "Opp "+(100-spot))}    {description}"));
             }
-            while (clock > 0)
+            while (clock > floor)
             {
-                bool kickNow = spot >= 70 && (down == 4 || clock <= 10) && Score-AwayScore <= 3;
-                bool punt = down == 4 && spot < 70 && (clock > 60 || AwayScore >= Score);
+                bool kickNow = spot >= 70 && (down == 4 || clock-floor <= 10) && Score-AwayScore <= 3;
+                bool punt = down == 4 && spot < 70 && (clock-floor > 60 || AwayScore >= Score);
                 int duration = kickNow ? 4 : random.Next(4,9);
-                if (clock < duration)
+                if (clock-floor < duration)
                 {
-                    clock = 0;
+                    clock = floor;
                     Add("Time expired");
                     break;
                 }
                 clock -= duration;
                 if (kickNow)
                 {
-                    pending = Reply.FieldGoal;
-                    Add($"{117-spot}-yard field goal   +3");
+                    bool good=random.NextDouble()<KickOdds(spot,true);
+                    if (good) pending=Reply.FieldGoal;
+                    else nextSpot=Math.Clamp(107-spot,20,99);
+                    Add($"{117-spot}-yard field goal   "+(good ? "+3" : "Missed"));
                     break;
                 }
                 if (punt)
@@ -172,8 +240,8 @@ namespace Quarterback
                 if (spot >= marker) { down = 1; marker = Math.Min(100,spot+10); }
                 else if (++down > 4) { nextSpot = 100-spot; break; }
                 // Hurry up inside the last minute. Incompletions stop the clock.
-                if (gain != 0) clock = Math.Max(0,clock-(clock <= 60 ? 5 : random.Next(12,23)));
-                if (clock == 0) Add("Time expired");
+                if (gain != 0) clock = Math.Max(floor,clock-(clock-floor <= 60 ? 5 : random.Next(12,23)));
+                if (clock == floor) Add("Time expired");
             }
         }
     }

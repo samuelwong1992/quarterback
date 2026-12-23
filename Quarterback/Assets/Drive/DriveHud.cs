@@ -104,6 +104,8 @@ namespace Quarterback
                 Acknowledgements();
                 return;
             }
+            Box(Extra(0),"FILM ROOM",17,Panel,Color.white);
+            Box(Extra(1),"GAME DAY",17,Panel,Accent);
             Rect first = ModeCard(MenuOption.QuickPlay);
             float left = first.x, y = first.y-48;
             for (int i=0; i<3; i++)
@@ -312,14 +314,13 @@ namespace Quarterback
             else Box(HomeButton,"QUIT GAME",15,Panel,Muted);
             if (game.Match == null)
             {
-                Heading(new Rect(144,0,208,50),"CALL A PLAY",32,Color.white,TextAnchor.MiddleLeft);
-                Label(new Rect(width-340,4,330,44),Situation(),20,Accent);
+                Heading(new Rect(136,0,178,50),"CALL A PLAY",26,Color.white,TextAnchor.MiddleLeft);
+                Label(new Rect(width-240,4,230,44),Situation(),18,Accent);
             }
             else
             {
                 Label(new Rect(125,4,190,44),MatchScore(),16,Color.white);
-                if (game.CanKick) Box(KickButton,"KICK  +3",17,Accent,Navy);
-                else if (inCareer && !game.Match.Started) Label(KickButton,"PRE-SNAP",14,Ice);
+                Box(ToolsButton,game.Match.Conversion ? "2 PT TRY" : game.CanKick ? "KICK / PLAN" : "CLOCK / PLAN",14,Accent,Navy);
                 Label(new Rect(width-250,4,248,44),Situation(),16,Accent);
             }
             for (int i = 0; i < PlayPicker.Columns; i++)
@@ -425,7 +426,7 @@ namespace Quarterback
                 DriveSummary(reason,tint);
                 return;
             }
-            string title = new[]{"SACK","DROPPED","BATTED DOWN","INTERCEPTION","TACKLED","OUT OF BOUNDS","SAFETY","TOUCHDOWN","OFF TARGET"}[(int)s.Last];
+            string title = new[]{"SACK","DROPPED","BATTED DOWN","INTERCEPTION","TACKLED","OUT OF BOUNDS","SAFETY","TOUCHDOWN","OFF TARGET","SPIKE","KNEEL"}[(int)s.Last];
             string detail = s.Over ? (reason == title ? "DRIVE COMPLETE" : reason) : Situation();
             if (s.Gain != 0) detail = s.Gain.ToString("+0.#;-0.#")+" YD    /    "+detail;
             Fill(new Rect(Mid-266,114,532,208),Navy);
@@ -441,6 +442,11 @@ namespace Quarterback
             Box(Mode,motion ? "MOTION" : "JOYSTICK",17,Panel,SensorReady ? Color.white : Muted);
             Box(Center,"RECENTER",17,Panel,Color.white);
             if (motion) return;
+            DrawDecisionStick();
+        }
+
+        void DrawDecisionStick()
+        {
             // Match the circular range of the thumb stick.
             Rounded(Pad,new Color(.03f,.1f,.18f,.68f),62);
             Vector2 p = Pad.center+stick*42;
@@ -474,11 +480,13 @@ namespace Quarterback
                 Box(new Rect(Mid-155,68,310,43),Situation(),21,Navy,Color.white);
                 if (!string.IsNullOrEmpty(game.Read))
                     Box(new Rect(Mid-96,150,192,30),game.Read,16,Navy,Ice);
+                Box(ProtectButton,"PROTECTION",16,Panel,Ice);
                 Rounded(Snap,Accent,12);
                 Heading(Snap,"SNAP",34,Navy);
             }
             if (live)
             {
+                if(game.Throw.Target<0) Box(PumpButton,game.Faking ? "FAKE" : game.FakeUntil>0 ? "USED" : "PUMP",18,Panel,Ice);
                 float left = (float)(game.Throw.Limit-game.Time);
                 Color timer = left < 1 ? colors[2] : Accent;
                 Box(new Rect(Mid-58,8,116,52),left.ToString("0.00"),29,Navy,timer);
@@ -497,7 +505,7 @@ namespace Quarterback
                     Rounded(r,i == target ? Color.white : Navy,14);
                     Rect face = new Rect(r.x+4,r.y+4,r.width-8,r.height-10);
                     Rounded(face,enabled ? tint : Panel,11);
-                    if (game.Match != null)
+                    if (game.Match!=null)
                     {
                         face.height -= 22;
                         string name = game.Match.Home.Offense[i].Substring(3);
@@ -519,18 +527,27 @@ namespace Quarterback
             var previous = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(new Vector3(safe.xMin,Screen.height-safe.yMax,0),Quaternion.identity,new Vector3(scale,scale,1));
             Rect screen = new Rect(-safe.xMin/scale,(safe.yMax-Screen.height)/scale,Screen.width/scale,Screen.height/scale);
-            if (game.State == Phase.Menu || game.State == Phase.Teams || game.State == Phase.Playbook ||
-                (game.State == Phase.LiveIt && clip == null)) Fill(screen,Navy);
-            else if (game.State == Phase.Result || game.State == Phase.Resolution)
-                Fill(screen,new Color(.02f,.04f,.09f,.72f));
+            if(sheet!=Sheet.Film)
+            {
+                if (game.State == Phase.Menu || game.State == Phase.Teams || game.State == Phase.Playbook ||
+                    (game.State == Phase.LiveIt && clip == null)) Fill(screen,Navy);
+                else if (game.State == Phase.Result || game.State == Phase.Resolution)
+                    Fill(screen,new Color(.02f,.04f,.09f,.72f));
+            }
 
-            if (confirmingQuit) ConfirmQuitScreen();
+            if(sheet==Sheet.Closed) Atmosphere();
+            if(sheet!=Sheet.Closed) ToolsScreen();
+            else if (confirmingQuit) ConfirmQuitScreen();
             else if (game.State == Phase.Menu) MainMenu();
             else if (game.State == Phase.LiveIt) ReplayHud();
             else if (OnField) Hud();
             else if (game.State == Phase.Teams) TeamSelect();
             else if (game.State == Phase.Playbook) PlayCards();
-            else Scoreboard();
+            else
+            {
+                Scoreboard();
+                if(tape?.Clip.times!=null) Box(ReviewButton,"REPLAY",18,Panel,Ice);
+            }
             GUI.matrix = previous;
         }
     }

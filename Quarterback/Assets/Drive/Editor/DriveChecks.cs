@@ -133,7 +133,14 @@ namespace Quarterback
                 Check(career.Total.Yards==career.Games*220 && career.RecordRow.Pass.Yards==3740,"stat split");
                 int old=career.Skills[4];
                 Check(career.Upgrade(4) && career.Skills[4]==old+1,"upgrade");
-                career.NextSeason(seed);
+                Check(career.Series.Where(x=>x!=null).Sum(x=>x.Wins+x.Ties+x.Losses)==career.Games &&
+                    career.Stories.Count==32 && career.Earnings==5 && career.Years==0,"career office");
+                Check(career.Offer(seed,0)<career.Offer(seed,2),"contract terms");
+                string incoming=Team.ForSeason((seed+1)%32,career.Season+1).Offense[seed%5];
+                career.Accept(seed,0,1);
+                Check(career.Club(seed).Offense[seed%5]==incoming &&
+                    Enumerable.Range(0,32).SelectMany(i=>career.Club(i).Offense).Distinct().Count()==160,"recruit exchange");
+                Check(career.Years==2 && career.Investment==8,"contract accepted");
                 Check(career.Season==seed+2 && career.GameLog.Count==0 && (career.Chemistry[0]>0)==(seed%5!=0),"offseason");
             }
 
@@ -183,7 +190,7 @@ namespace Quarterback
             game.ChooseTeams();
             game.StartMatch(home,away);
             Check(game.Match.Remaining == Match.Duration && game.Drive != quick,"new match");
-            game.Drive.Resolve(Outcome.Tackle,69.99f);
+            game.Drive.Resolve(Outcome.Tackle,54.99f);
             for (int i=0; i<3; i++) game.Drive.Resolve(Outcome.Drop);
             game.Kick();
             Check(!game.CanKick && game.Match.Score == 0 && game.State == Phase.Playbook,"outside range");
@@ -202,7 +209,7 @@ namespace Quarterback
             game.TickMatch(Match.Duration-1);
             game.Kick();
             game.Kick();
-            Check(game.Match.Score == 3 && game.BetweenDrives && game.Match.Drives == 1,"single automatic kick");
+            Check(game.Match.Score == (game.Match.Missed ? 0 : 3) && game.BetweenDrives && game.Match.Drives == 1,"single automatic kick");
             game.TickMatch(Match.Duration);
             Check(game.State == Phase.Result && game.Match.AwayScore == 0 && game.Match.Plays == 4 && game.Match.Yards == 50,"no double count at final");
             game.StartMatch(home,away);
@@ -256,12 +263,12 @@ namespace Quarterback
                     if (down < 4) game.Continue();
                 }
                 Match m = game.Match;
-                Check(game.BetweenDrives && m.Sacks == 4 && m.Drives == 1,"downs trigger one reply");
+                Check(game.BetweenDrives && m.Safeties==1 && m.Sacks == 4 && m.Drives == 1,"downs trigger one reply");
                 game.Continue();
                 Check(m.Watching && game.BetweenDrives,"no skipping playback");
                 game.TickMatch(8);
                 Check(!m.Watching && m.Remaining < Match.Duration && m.Visible > 0,"timed reply");
-                Check(m.AwayScore == (m.LastReply == Reply.Touchdown ? 7 : m.LastReply == Reply.FieldGoal ? 3 : 0),"reply score");
+                Check(m.AwayScore == 2+(m.LastReply == Reply.Touchdown ? 7 : m.LastReply == Reply.FieldGoal ? 3 : 0),"safety plus reply");
                 intercepted = m.LastReply == Reply.Interception;
                 game.Continue();
                 Check(game.Drive.Down == 1 && game.Drive.Spot == m.NextSpot &&
@@ -280,8 +287,9 @@ namespace Quarterback
             Check(game.Match.Score == 7 && game.Match.Touchdowns == 1 && game.BetweenDrives,"automatic seven");
             game.TickMatch(8);
             game.Continue();
-            game.TickMatch(Match.Duration);
-            Check(game.Match.Plays == 2 && game.Match.Yards == 80 && game.Match.Drives == 1,"aggregate across possessions");
+            game.Match.Timeout();
+            game.Select(1); game.Snap(); game.TickMatch(Match.Duration); game.Advance(6);
+            Check(game.Match.Plays == 3 && game.Match.Yards == 80 && game.Match.Drives == 1,"aggregate across possessions");
             Check(game.Match.Result == (game.Match.AwayScore == 7 ? "TIE" : "VICTORY"),"winner");
         }
 
@@ -892,12 +900,78 @@ namespace Quarterback
             return string.Join(", ", counts);
         }
 
+        static void Experience()
+        {
+            var film=new Film();
+            var g=new Game(43){Eleven=true,Tracking=true,Capture=film.Sample};
+            g.Start();
+            g.Select(1,Coverage.Three);
+            double balanced=g.Throw.Limit;
+            g.Adjust(Protection.DoubleLeft);
+            Check(g.Throw.Limit==g.Rush.Contact && g.Throw.Limit!=balanced,"double team changes protection");
+            for(int i=1;i<=8;i++)
+            {
+                g.Change(1,(Hot)i);
+                Check(g.Routes[1].Duration>0 && g.Assignment(1)==(Hot)i,"route change");
+            }
+            g.Snap();
+            g.LookX=-1;
+            g.Pump();
+            g.Throw.Press(1,1,0,true);
+            Check(g.Faking && g.Throw.Target<0,"fake locks arm");
+            g.Advance(.6);
+            g.Throw.Press(1,1,g.Time,true);
+            g.Advance(25);
+            Check(film.Ready && film.Clip.target==2 && film.Clip.release<1,"film release");
+            Check(film.BallAt(0,out _)==new Vector2(0,17) &&
+                Vector2.Distance(film.BallAt(film.Clip.Duration,out _),g.Ball)<.001f,"scrub ball");
+            Check(Challenge.Grade(film.Clip,0,0,out _)==0,"challenge expiration");
+            Vector2[] Look(float gaze)
+            {
+                var x=new Game(432){Tracking=true,LookX=gaze};
+                x.Start(); x.Select(3,Coverage.Three); x.Snap(); x.Advance(1.4);
+                return x.Defense.Players;
+            }
+            Check(!Look(-1).SequenceEqual(Look(1)),"eyes move zone defenders");
+            g=new Game(4);
+            g.ChooseTeams(); g.StartMatch(Team.All[21],Team.All[3]);
+            var m=g.Match;
+            Check(m.Quarter==1 && m.PeriodClock==150,"opening quarter");
+            double clear=m.KickOdds(55);
+            m.Conditions=Weather.Wind;
+            Check(m.KickOdds(55)<clear,"weather kick penalty");
+            g.ClockPlay(true);
+            Check(m.Stopped && g.Drive.Down==2 && g.Drive.Attempts==1,"spike");
+            g.Continue(); g.ClockPlay(false);
+            m.Timeout(); m.Timeout();
+            Check(m.Timeouts==2 && m.Stopped && g.Drive.Spot==19,"kneel and single timeout");
+            g.Continue(); g.Select(1); g.Snap(); g.TickMatch(400,true);
+            g.Advance(7);
+            Check(m.Remaining==300 && m.Timeouts==3 && m.Quarter==3,"halftime");
+            g.SecondHalf();
+            Check(m.SecondHalfKick && m.Watching && m.Plays==3 && g.BetweenDrives,"halftime kickoff");
+            g.TickMatch(8); g.Continue();
+            Check(!m.SecondHalfKick && g.Drive.Down==1 && m.Remaining<300,"second half drive");
+            for(int i=0;i<3;i++) {g.ClockPlay(true); g.Continue();}
+            g.Punt();
+            Check(g.BetweenDrives && m.Punted && m.Watching,"punt possession");
+            g=new Game(4);
+            g.ChooseTeams(); g.StartMatch(Team.All[21],Team.All[3]);
+            g.Match.GoTwo=true;
+            g.Drive.Resolve(Outcome.Tackle,99);
+            g.Select(1); g.Snap(); g.Throw.Press(0,1,0,true); g.TickMatch(Match.Duration); g.Advance(10);
+            Check(g.Match.Conversion && g.Drive.Spot==98 && g.State==Phase.Playbook,"untimed conversion");
+            g.Select(0); g.Snap(); g.Advance(6);
+            Check(g.Match.Score==6 && g.State==Phase.Result && g.Match.Attempts==2,"missed try excluded");
+        }
+
 #if UNITY_EDITOR
         [UnityEditor.MenuItem("Quarterback/Run drive checks")]
 #endif
         public static void Run()
         {
             Rules();
+            Experience();
             LinePlay();
             Matches();
             FranchiseChecks();

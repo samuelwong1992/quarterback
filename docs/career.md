@@ -12,13 +12,13 @@ The game clock starts on the first snap of regulation and each overtime period. 
 
 | Tab | What to do |
 | --- | --- |
-| Home | Check your next matchup, weekly XP goal, record and last result. |
+| Home | Check the weekly goal and last result. Scout the next opponent’s coverage, pass rush and defensive backs. The report includes your head-to-head record and playoff results. |
 | My QB | Spend points on individual skills. The highlighted price buys one level immediately. |
-| Team | Compare receiver speed, acceleration, agility, catches and chemistry. |
+| Team | Review receiver age, traits, ratings and chemistry. Open News & Contract. |
 | Games | Tap a week for all matchups or final scores. Browse the playoffs and your game log. The visitor appears first. |
 | League | Start in your own conference, then page through both playoff races, division standings and the league MVP rankings. |
 | Stats | Switch between regular season, current playoffs and lifetime passing totals. |
-| Legacy | Review your season history, personal bests, titles and MVP awards. Retirement requires confirmation and preserves the slot for viewing. |
+| Legacy | Review seasons, the trophy room, news and all-time legacy rankings. Retirement requires confirmation and preserves the slot for viewing. |
 
 Throw power affects pass velocity. Short, medium and deep accuracy control placement under 10 yards, from 10 to under 20 and at 20 or more. Pressure can increase the miss distance in the final 1.25 seconds before a sack. The pressure rating limits that increase. Catchable passes can still be contested or dropped. Release speed affects the tap, double-tap and hold window. Touch improves the arc of touch passes. Awareness reveals man or zone at 75 and the specific coverage at 85. Throwing hand sets the release side.
 
@@ -32,7 +32,13 @@ The four division winners lead each conference, followed by three wild cards. Ti
 
 Game logs include postseason games. Standings and MVP calculations stop at the end of the regular season. The MVP ranking weighs passing yards, touchdowns, picks, wins and passer rating. The legacy score gives 1,000 per title, 500 per MVP, 10 per win, one per passing TD and one per 100 passing yards.
 
-At season end, stay or select any other team. Every offseason one receiving role and one defensive back role move between clubs and ratings vary. Returning receivers keep their chemistry. Changing clubs starts a new set of receiver totals. Your own skills and career totals persist. There is no age limit or automatic retirement.
+Your first contract lasts one year. When it expires, re-sign or choose any club through **Free Agency**. A one-year flexible deal preserves your options. A two-year discount improves protection and receiver grades. The highest-paying deal lasts two years and reduces those grades. Earnings are credited at season end. You can retire at any time from the career hub.
+
+Choose one of three incoming receivers each offseason. Compare the player’s age class, trait, speed, acceleration and agility. Burners run faster, technicians cut harder, possession receivers drop fewer passes and runners gain speed after the catch. Red-zone and clutch players accelerate faster near the goal line and late in the game.
+
+Every offseason one receiving role and one defensive back role move between clubs and ratings vary. Returning receivers keep their chemistry. Changing clubs starts a new set of receiver totals. Your own skills and career totals persist. There is no age limit or automatic retirement for the quarterback. Supporting players develop, age and eventually give way to rookies.
+
+Weekly passing honors rank yardage plus 60 per touchdown and minus 50 per interception. Season production determines the offensive award, two All-Pro spots and a rookie honor for a first-year top-eight finish. A championship win with more passing touchdowns than interceptions earns finals MVP. The Hall of Fame requires three titles, three league MVPs or 6,500 legacy points. The legacy table compares your career against cumulative quarterback results for each club. New tracking starts when you load an older save. Earlier contracts, news and rivalry results are unavailable.
 
 ## Saves and checks
 

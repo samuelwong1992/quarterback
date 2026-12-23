@@ -18,11 +18,16 @@ Shader "Quarterback/Daylight"
                 o.direction = position;
                 return o;
             }
+            half _NightGame, _Cloud, _Roof;
             half4 Frag(Sky i) : SV_Target
             {
                 float3 d = normalize(i.direction);
                 half3 blue = lerp(half3(.68,.86,1),half3(.045,.26,.68),saturate(d.y*1.65));
                 half sun = saturate(dot(d,normalize(float3(-.36,.8,-.48))));
+                if (_Roof > .5) return half4(half3(.22,.25,.3)+.09*step(.9,frac(d.x*12)),1);
+                blue=lerp(blue,half3(.42,.51,.59),_Cloud);
+                blue=lerp(blue,half3(.018,.035,.1),_NightGame);
+                sun*=1-max(_Cloud,_NightGame);
                 return half4(blue+half3(1,.88,.65)*(.42*pow(sun,32)+pow(sun,900)),1);
             }
             ENDHLSL

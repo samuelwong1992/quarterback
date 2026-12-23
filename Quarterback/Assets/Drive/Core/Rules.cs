@@ -3,7 +3,7 @@ using System;
 namespace Quarterback
 {
     public enum Phase { Menu, Playbook, Ready, Live, Flight, Run, Resolution, Result, LiveIt, Teams }
-    public enum Outcome { Sack, Drop, Batted, Interception, Tackle, Sideline, Safety, Touchdown, OffTarget }
+    public enum Outcome { Sack, Drop, Batted, Interception, Tackle, Sideline, Safety, Touchdown, OffTarget, Spike, Kneel }
     public enum Pass { Lob, Touch, Bullet }
 
     public sealed class Series
@@ -23,7 +23,8 @@ namespace Quarterback
 
         public int Plays { get; private set; }
         public int Sacks { get; private set; }
-        public int Attempts => Plays - Sacks;
+        int kneels;
+        public int Attempts => Plays - Sacks - kneels;
         public int Completions { get; private set; }
         public float TotalYards { get; private set; }
         public float AirYards { get; private set; }
@@ -33,12 +34,19 @@ namespace Quarterback
         public float AverageYac => Completions == 0 ? 0 : Yac / Completions;
         public float Longest { get; private set; }
 
-        public void Resolve(Outcome result, float yard = 0, float? catchYard = null)
+        public void Resolve(Outcome result, float yard = 0, float? catchYard = null,bool losses=false)
         {
             if (Over) throw new InvalidOperationException();
             Plays++;
             if (result == Outcome.Sack) Sacks++;
             Gain = 0;
+            if (result==Outcome.Kneel) kneels++;
+            if (losses && (result==Outcome.Sack || result==Outcome.Kneel))
+            {
+                Gain=-Math.Min(Spot,result==Outcome.Sack ? 6 : 1);
+                Spot+=Gain;
+                if (Spot<=0) result=Outcome.Safety;
+            }
             if (result == Outcome.Tackle || result == Outcome.Sideline)
             {
                 float next = Math.Max(0, Math.Min(100, yard));
@@ -72,6 +80,7 @@ namespace Quarterback
         public int Target { get; private set; } = -1;
         public double Release { get; private set; } = double.PositiveInfinity;
         public double Limit { get; }
+        public double BlockUntil;
         public double Delay { get; }
         public Gesture(double limit = Clock,double delay = Windup)
         {
@@ -86,7 +95,7 @@ namespace Quarterback
 
         public void Press(int receiver, int pointer, double time, bool visible)
         {
-            if (time >= Deadline || receiver < 0 || receiver >= 5) return;
+            if (time < BlockUntil || time >= Deadline || receiver < 0 || receiver >= 5) return;
             if (Target < 0 && visible)
             {
                 Target = receiver;

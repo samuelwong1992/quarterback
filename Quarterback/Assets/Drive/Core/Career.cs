@@ -13,7 +13,7 @@ namespace Quarterback
     }
 
     [Serializable]
-    public sealed class Career
+    public sealed partial class Career
     {
         public static readonly string[] Styles = {"Field General","Gunslinger","Precision Passer",
             "Quick Release","Pocket Commander","Balanced"};
@@ -40,7 +40,7 @@ namespace Quarterback
         public Team Club(int team)
         {
             rosters ??= new Team[32];
-            return rosters[team] ??= Team.ForSeason(team,Season);
+            return rosters[team] ??= League.Roster(team,team==TeamIndex ? Investment : 0);
         }
         public int WeeklyTarget => (League.Week-1)%3;
         public string Objective => WeeklyTarget switch
@@ -135,7 +135,9 @@ namespace Quarterback
                 1 => line.Yards>=250,
                 _ => win && line.Picks==0
             };
-            League.Complete(TeamIndex,match,line);
+            int opponent=Opponent;
+            int leader=League.Complete(TeamIndex,match,line);
+            Chronicle(opponent,week,line,match,leader);
             Games++;
             if (win) Victories++;
             Total.Add(line);
@@ -167,9 +169,14 @@ namespace Quarterback
             return true;
         }
 
-        public void NextSeason(int team)
+        public void NextSeason(int team,int recruit=0)
         {
-            if (!Finished || Retired) return;
+            if (!Finished || Retired || recruit<0 || recruit>2 || team<0 || team>=32) return;
+            RestoreOffice();
+            int incoming=(Season-1)%5;
+            var exchanges=League.Exchanges?.Length==5 ? (int[])League.Exchanges.Clone() : new int[5];
+            exchanges[incoming]=recruit==0 ? 0 : team*32+(team+recruit)%32;
+            string outgoing=Club(team).Offense[incoming];
             if (team!=TeamIndex)
             {
                 TeamIndex=team;
@@ -185,8 +192,12 @@ namespace Quarterback
             MetGoal=false;
             int[] order=League.DivisionOrder();
             Season++;
-            League=new League { Seed=League.Seed };
+            League=new League { Seed=League.Seed, Exchanges=exchanges };
             League.Build(Season,order);
+            var club=Club(team);
+            bool draft=Team.Age(Season,incoming)==21;
+            Publish($"{club.Code}   {outgoing} {(draft ? "retires" : "leaves")}   •   {(draft ? "Drafted" : "Signed")} {club.Offense[incoming]}");
+            Publish($"{club.Code}   New defender {club.Defense[incoming]}   •   OL {club.Protection} / Rush {club.Rush}");
             GameLog.Clear();
             Postseason=new Passing();
             Result=Last="";
