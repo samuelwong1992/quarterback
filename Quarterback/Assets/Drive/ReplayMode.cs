@@ -213,7 +213,8 @@ namespace Quarterback
                 elapsed = Mathf.Min(clip.Duration,elapsed+Time.unscaledDeltaTime*speed);
                 if (elapsed >= clip.Duration) playing = false;
             }
-            transform.position = Field.World(clip.At(viewer,elapsed),EyeHeight);
+            float eyeHeight = viewer == 0 ? QuarterbackEyeHeight : ReceiverEyeHeight;
+            transform.position = Field.World(clip.At(viewer,elapsed),eyeHeight);
             field.Replay(clip,elapsed,viewer);
         }
 

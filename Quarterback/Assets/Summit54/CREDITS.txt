@@ -1,0 +1,18 @@
+Summit 54 — mobile football characters
+
+Adapted from “American Football Player” by Stuffed Dog Digital (StuffedDogDigital).
+https://sketchfab.com/3d-models/american-football-player-10bf41a1c05a4c9cb74676b7dd8cb18e
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Obtained via the Allen Institute for AI Objaverse public dataset.
+The source model includes a Mixamo skeleton. The original animation was removed.
+
+Changes include three Summit jersey designs, two simplified meshes, a new
+22-joint Humanoid bind pose, new skin weights, material adjustments, bone
+scaling and poses, 29 original movement and football actions, helmet parenting,
+visor removal, field geometry, lighting, and camera setup.
+The adaptation is distributed under CC BY 4.0. No endorsement is implied.
+
+The Blender lighting uses “Orlando Stadium” by Dimitrios Savva and Greg Zaal
+from Poly Haven, CC0. https://polyhaven.com/a/orlando_stadium
+https://creativecommons.org/publicdomain/zero/1.0/

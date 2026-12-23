@@ -24,18 +24,28 @@ namespace Quarterback
             bool defense = p > 10;
             Vector3 here = players[i].position;
             Vector3 opponent = here+forward*2;
+            int rushLane=defense ? p-13 : p-8;
             for (int other = defense ? 6 : 11; other <= (defense ? 10 : 14); other++)
             {
                 Vector3 candidate = World(clip.At(other,time));
-                if ((candidate-here).sqrMagnitude < (opponent-here).sqrMagnitude) opponent = candidate;
+                if ((candidate-here).sqrMagnitude < (opponent-here).sqrMagnitude)
+                {
+                    opponent = candidate;
+                    if (!defense) rushLane=other-13;
+                }
             }
             Vector3 facing = Vector3.RotateTowards(forward,(opponent-here).normalized,1.1f,0);
             players[i].rotation = Quaternion.LookRotation(facing);
-            Block(i,defense,time,opponent,defense ? p-13 : p-8,clip,p);
+            Block(i,defense,time,opponent,rushLane,clip,p);
         }
 
         void Block(int i,bool defense,float time,Vector3 opponent,int lane,ReplayClip clip=null,int p=0)
         {
+            if (roster[i]!=null)
+            {
+                Exchange(roster[i],defense,time,opponent,lane,clip,p);
+                return;
+            }
             Rig r = rigs[i];
             Transform root = players[i];
             float start = Mathf.SmoothStep(0,1,time/.28f);
@@ -89,7 +99,7 @@ namespace Quarterback
 
         // Solve each bent leg to its ankle, then counter-rotate the cleat so
         // its sole stays level as the shin angles forward.
-        static void Plant(Rig r,int k,Vector3 ankle,float side)
+        static void Plant(Rig r,int k,Vector3 ankle,float side,float pitch=0,float toeOut=11)
         {
             const float thigh = .46f, shin = .41f;
             Vector3 delta = ankle-r.hips.localPosition-r.thigh[k].localPosition;
@@ -99,14 +109,14 @@ namespace Quarterback
             delta = Vector3.ClampMagnitude(new Vector3(delta.x,0,delta.z),span)+Vector3.up*delta.y;
             Vector3 axis = delta.normalized;
             float d = Mathf.Clamp(delta.magnitude,.06f,thigh+shin);
-            Vector3 bend = Vector3.ProjectOnPlane(new Vector3(side*.4f,0,1),axis).normalized;
+            Vector3 bend = Vector3.ProjectOnPlane(new Vector3(side*toeOut*.036f,0,1),axis).normalized;
             float along = (d*d+thigh*thigh-shin*shin)/(2*d);
             Vector3 knee = axis*along+bend*Mathf.Sqrt(Mathf.Max(0,thigh*thigh-along*along));
             Quaternion upper = Quaternion.FromToRotation(Vector3.down,knee);
             Quaternion lower = Quaternion.FromToRotation(Vector3.down,axis*d-knee);
             r.thigh[k].localRotation = upper;
             r.calf[k].localRotation = Quaternion.Inverse(upper)*lower;
-            Quaternion flat = Quaternion.Inverse(lower)*Quaternion.Euler(0,side*11,0);
+            Quaternion flat = Quaternion.Inverse(lower)*Quaternion.Euler(pitch,side*toeOut,0);
             r.boot[k].SetLocalPositionAndRotation(Vector3.down*shin-flat*(Vector3.down*shin),flat);
         }
     }
