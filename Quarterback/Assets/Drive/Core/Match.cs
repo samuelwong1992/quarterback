@@ -32,6 +32,7 @@ namespace Quarterback
         public int Plays, Attempts, Completions, Sacks;
         public float Yards, Longest;
         public bool SecondHalfKick { get; private set; }
+        public int PuntEnd { get; private set; }
         public bool Punted, Missed, GoTwo, Hurry, Stopped;
         public bool Conversion { get; internal set; }
         public string ConversionResult="";
@@ -135,6 +136,7 @@ namespace Quarterback
             Record(drive);
             Drives++;
             Kicked = kick;
+            PuntEnd=Math.Min(109,(int)drive.Spot+43);
             if (kick && !Missed) FieldGoals++;
             else if (drive.Last==Outcome.Safety) Safeties++;
             else if (drive.Last == Outcome.Touchdown) Touchdowns++;
@@ -164,6 +166,7 @@ namespace Quarterback
             if (Punted)
             {
                 int end=(int)drive.Spot+random.Next(34,54);
+                PuntEnd=Math.Min(109,end);
                 spot=end>=100 ? 20 : 100-end;
             }
             else if (Missed) spot=Math.Clamp(107-(int)drive.Spot,20,99);

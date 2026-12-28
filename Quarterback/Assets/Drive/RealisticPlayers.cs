@@ -198,6 +198,8 @@ namespace Quarterback
         void PosePlayer(int i,float phase,Vector3 velocity,float cut,bool defender,bool target,float time,Vector3 toQB)
         {
             Rig r = rigs[i];
+            // Clear the previous dive or knockdown before solving this pose.
+            r.hips.localRotation = Quaternion.identity;
             float reach = target ? Mathf.SmoothStep(0,1,(time+.29f)/.24f) : 0;
             float tuck = Mathf.SmoothStep(0,1,time/.32f);
             float turn = 0;

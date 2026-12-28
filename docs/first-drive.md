@@ -24,6 +24,14 @@
 3. Open **Clock / Plan** to call timeout, hurry up, spike, kneel or choose to play a two-point conversion after a touchdown. The default extra point is automatic. On fourth down, punt or attempt a field goal from the opponent’s 45 or closer. The kick button shows distance and estimated success.
 4. Watch opponent possessions unfold over 4–8 seconds. Incompletions stop the runoff. A live user snap finishes at zero. Opponents need enough time to finish a play. Select **Next Drive** after playback. **Quit Game** preserves a separate Quick Play drive.
 
+## On-field animations
+
+You can snap while players jog into formation. The offense lines up immediately if you do. Set **Hurry Up** to shorten the approach. After a hot route or protection change, watch for the quarterback’s signal and the receiver’s or line’s response.
+
+Pass type, placement, coverage and proximity to the sideline affect the catch animation. A defender can reach for a ball and lose it, or miss a tackle by inches. Blocks, dives, extra tacklers and goal-line reaches illustrate the simulation’s decisions. They do not change the spot, add a penalty or roll for a new outcome.
+
+Tap during a kickoff, field goal, extra point, punt, spike, kneel or sideline break to skip the camera sequence. The first fifth of a second ignores taps so the selection itself cannot skip the sequence. Kick results and time charged to the game clock are the same either way.
+
 ## Reading the defense
 
 Tap a numbered receiver before the snap, then pick one of eight hot routes. **Original** restores the playbook route. **Protection** in 11v11 shifts blocking time between lanes. A double team leaves the neighboring blocker more exposed. A sack in a full game costs up to six yards and can give up a safety.

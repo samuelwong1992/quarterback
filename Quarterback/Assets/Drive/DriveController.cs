@@ -241,7 +241,8 @@ namespace Quarterback
         {
             for (int i = 0; i < 5; i++)
             {
-                Vector3 body = Field.World(game.Receivers[i],1.4f);
+                Vector3 body = game.State==Phase.Ready ? field.Marker(i)+Vector3.up*1.4f :
+                    Field.World(game.Receivers[i],1.4f);
                 Vector3 screen = view.WorldToScreenPoint(body);
                 eligible[i] = screen.z >= view.nearClipPlane && screen.z <= view.farClipPlane &&
                     safe.Contains((Vector2)screen);
@@ -298,7 +299,7 @@ namespace Quarterback
             // Use the visibility from the last rendered frame for the initial press.
             // Process transitions in event order before advancing to the frame boundary.
             Phase shown = game.State;
-            if (!confirmingQuit && (sheet==Sheet.Closed || sheet==Sheet.Plan || sheet==Sheet.Routes)) TickBroadcast();
+            if (!InScene && !ShowingFinish && !confirmingQuit && (sheet==Sheet.Closed || sheet==Sheet.Plan || sheet==Sheet.Routes)) TickBroadcast();
             RecordFinal();
             if (game.State != shown)
             {
@@ -318,6 +319,11 @@ namespace Quarterback
                 Pointer(shown, mouse.lastUpdateTime, -2, mouse.position.ReadValue(),
                     mouse.leftButton.wasPressedThisFrame, mouse.leftButton.wasReleasedThisFrame);
 
+            if (InScene)
+            {
+                RenderScene();
+                return;
+            }
             if (sheet!=Sheet.Closed) return;
             if ((game.State == Phase.LiveIt && clip == null) || game.State == Phase.Playbook)
             {
@@ -329,23 +335,42 @@ namespace Quarterback
             float horizontal = clip != null ? 85f : 95f;
             view.fieldOfView = Camera.HorizontalToVerticalFieldOfView(horizontal,view.aspect);
             if (game.State == Phase.LiveIt) { ReplayUpdate(); return; }
-            if (game.State == Phase.Resolution || game.State == Phase.Result)
-                field.FinishContest(game);
+            if (game.State == Phase.Resolution || game.State == Phase.Result || field.FinishPlaying)
+            {
+                bool playing=field.FinishPlaying;
+                field.AnimateFinish(game);
+                if(playing && !field.FinishPlaying && game.Match!=null &&
+                    game.PlayOutcome==Outcome.Touchdown && !game.TryForTwo && !game.Match.Conversion)
+                    StartScene(Interlude.ExtraPoint,85);
+            }
             if (OnField)
             {
                 Look();
                 game.LookX=Mathf.Clamp(transform.forward.x*1.6f,-1,1);
                 game.AdvanceTo(Time.realtimeSinceStartupAsDouble);
-                if (game.State==Phase.Playbook) return; // Overtime reset the participants.
+                if (game.State==Phase.Playbook)
+                {
+                    // A two-point decision replaces the drive on the scoring tick.
+                    if (game.PlayOutcome==Outcome.Touchdown) field.AnimateFinish(game);
+                    return;
+                }
                 transform.position = Field.World(game.QB,QuarterbackEyeHeight);
-                Project();
                 field.Show(game);
+                Project();
                 RecordFinal();
             }
         }
 
+        bool ShowingFinish => field!=null && field.FinishPlaying;
+
         void Pointer(Phase shown, double timestamp, int id, Vector2 screen, bool down, bool up, bool canceled = false)
         {
+            if (InScene)
+            {
+                if(down && Time.unscaledTime-sceneStart>.2f) EndScene();
+                return;
+            }
+            if (ShowingFinish) return;
             Vector2 p = GuiPoint(screen);
             if(sheet!=Sheet.Closed)
             {
@@ -419,6 +444,8 @@ namespace Quarterback
             if (OnField && (down || up))
             {
                 game.AdvanceTo(timestamp);
+                if(game.State==Phase.Playbook && game.PlayOutcome==Outcome.Touchdown)
+                    field.AnimateFinish(game);
                 RecordFinal();
             }
             // A tap intended for the old screen must never dismiss the new result.
