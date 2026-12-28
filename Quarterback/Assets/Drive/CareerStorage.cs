@@ -41,6 +41,12 @@ namespace Quarterback
                 {
                     var c=JsonUtility.FromJson<Career>(File.ReadAllText(source));
                     if (c!=null && c.Version>2) throw new NotSupportedException("Save requires a newer version");
+                    // Older saves stored Touch in the eighth slot.
+                    if (c?.Version==2 && c.Skills?.Length==8)
+                    {
+                        c.Skills[6]=c.Skills[7];
+                        Array.Resize(ref c.Skills,Career.Attributes.Length);
+                    }
                     if (c!=null && c.IsValidSave())
                     {
                         if (source!=path)

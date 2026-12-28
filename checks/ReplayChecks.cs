@@ -32,6 +32,7 @@ static class ReplayChecks
             int n = 0;
             foreach (var clip in game.plays)
             {
+                if (Challenge.Grade(clip,0,0,out _)!=0) throw new Exception("challenge expiration");
                 int score=Challenge.Grade(clip,clip.target,clip.release,out string outcome);
                 Require(score==0 || score==100,outcome);
                 if(score==100) correct++;

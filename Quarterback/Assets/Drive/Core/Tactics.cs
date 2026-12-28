@@ -21,7 +21,6 @@ namespace Quarterback
         float eyes, fakeSide;
         readonly Hot[] adjustments=new Hot[5];
         public Hot Assignment(int i) => adjustments[i];
-        public Action<Game> Capture;
         public float Line;
 
         public void Adjust(Protection plan)

@@ -43,7 +43,8 @@ namespace Quarterback
 
         void GearHud()
         {
-            TitleBar("GAME DAY",()=>{
+            TitleBar("SETTINGS",()=>{
+                PlayerPrefs.SetInt("Eleven",game.Eleven ? 1 : 0);
                 PlayerPrefs.SetInt("Weather",sky);
                 PlayerPrefs.SetInt("Lighting",lighting);
                 PlayerPrefs.SetInt("Gear",kit);
@@ -53,19 +54,21 @@ namespace Quarterback
                 PlayerPrefs.Save();
                 CloseSheet();
             });
+            Key(CellAt(0,2,68,56),game.Eleven ? "Format   /   11 v 11" : "Format   /   7 v 7",()=>game.Eleven=!game.Eleven,true);
+            Key(CellAt(1,2,68,56),"Credits",()=>OpenSheet(Sheet.Credits));
+            TextAt(CellAt(0,1,134,44),"GAME DAY",19,Ice);
             string[] times={"Automatic","Day","Night"}, styles={"Team sleeves","White gloves","Blackout","Bare hands"};
-            Key(CellAt(0,2,102,70),"Weather   /   "+(sky==0 ? "Automatic" : ((Weather)(sky-1)).ToString()),()=>sky=(sky+1)%6);
-            Key(CellAt(1,2,102,70),"Time   /   "+times[lighting],()=>lighting=(lighting+1)%3);
-            Key(CellAt(0,1,194,72),"QB gear   /   "+styles[kit],()=>kit=(kit+1)%4);
-            Key(CellAt(0,3,300,64),audioOn ? "Sound on" : "Sound off",()=>audioOn=!audioOn,audioOn);
-            Key(CellAt(1,3,300,64),haptic ? "Haptics on" : "Haptics off",()=>haptic=!haptic,haptic);
-            Key(CellAt(2,3,300,64),voice ? "Announcer on" : "Announcer off",()=>voice=!voice,voice);
-            TextAt(CellAt(0,1,404,52),"Weather applies to full games. Voice and vibration require an iPhone.",17,Muted);
+            Key(CellAt(0,2,184,64),"Weather   /   "+(sky==0 ? "Automatic" : ((Weather)(sky-1)).ToString()),()=>sky=(sky+1)%6);
+            Key(CellAt(1,2,184,64),"Time   /   "+times[lighting],()=>lighting=(lighting+1)%3);
+            Key(CellAt(0,1,260,64),"QB gear   /   "+styles[kit],()=>kit=(kit+1)%4);
+            Key(CellAt(0,3,336,64),audioOn ? "Sound on" : "Sound off",()=>audioOn=!audioOn,audioOn);
+            Key(CellAt(1,3,336,64),haptic ? "Haptics on" : "Haptics off",()=>haptic=!haptic,haptic);
+            Key(CellAt(2,3,336,64),voice ? "Announcer on" : "Announcer off",()=>voice=!voice,voice);
+            TextAt(CellAt(0,1,424,52),"Weather applies to full games. Voice and vibration require an iPhone.",17,Muted);
         }
 
         void Kickoff()
         {
-            tape=null;
             Match m=game.Match;
             var rng=new System.Random(m.Career==null ? System.Environment.TickCount : m.Season*113+m.Week*31+homeIndex);
             string host=m.Career?.Road==true ? m.Away.Code : m.Home.Code;
@@ -100,7 +103,7 @@ namespace Quarterback
             feature=waiting;
             waiting=null;
             m.Stopped=true;
-            if(feature=="HALFTIME") { tape=null; game.SecondHalf(); }
+            if(feature=="HALFTIME") { game.SecondHalf(); }
             Say(feature);
             OpenSheet(Sheet.Broadcast);
         }
@@ -128,7 +131,7 @@ namespace Quarterback
             Shader.SetGlobalFloat("_NightGame",m?.Night==true ? 1 : 0);
             Shader.SetGlobalFloat("_Cloud",m?.Conditions==Weather.Rain || m?.Conditions==Weather.Snow ? 1 : 0);
             Shader.SetGlobalFloat("_Roof",m?.Conditions==Weather.Dome ? 1 : 0);
-            if(audioOn && (active || m!=null && sheet!=Sheet.Film))
+            if(audioOn && (active || m!=null))
             {
                 stands.volume=active ? (m?.Career?.Road==true || game.Drive.Down==4 ? .82f : .52f) : .34f;
                 if(!stands.isPlaying) stands.Play();

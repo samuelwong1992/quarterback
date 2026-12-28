@@ -166,5 +166,5 @@ for path in [summit]+[p for p in summit.rglob("*") if p.suffix!=".meta"]:
 credits = (summit / "CREDITS.txt").read_text()
 for link in ("https://creativecommons.org/licenses/by/4.0/",
              "https://sketchfab.com/3d-models/american-football-player-10bf41a1c05a4c9cb74676b7dd8cb18e"):
-    assert link in credits and link in (drive / "DriveController.cs").read_text()
+    assert link in credits and link in (drive / "DriveHud.cs").read_text()
 print("Passed mobile import configuration, alternate jerseys and attribution checks")

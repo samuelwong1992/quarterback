@@ -427,7 +427,7 @@ namespace Quarterback
                     if (p==viewer) continue;
                     int slot=ReplaySlot(p==0 ? viewer : p);
                     rigs[slot].backer=p>10 && Mathf.Abs(clip.At(p,0).X)<11 && clip.At(p,0).Y-clip.At(6,0).Y<=7;
-                    Outfit(slot,p>10,ReplayLineman(p) || (clip.gameId=="film" && p==15),p==0,p>0 && p<=5 && clip.At(p,0).Y<clip.At(6,0).Y-2);
+                    Outfit(slot,p>10,ReplayLineman(p),p==0,p>0 && p<=5 && clip.At(p,0).Y<clip.At(6,0).Y-2);
                 }
                 // Sample the exact hand position at release once, even if a
                 // scrub skips directly into the middle of the ball flight.
@@ -448,7 +448,7 @@ namespace Quarterback
                 if (p == viewer) continue;
                 int i = ReplaySlot(p == 0 ? viewer : p);
                 V v = (clip.At(p,time+.07f)-clip.At(p,time-.07f))/.14f;
-                bool line = ReplayLineman(p) || (clip.gameId=="film" && p==15);
+                bool line = ReplayLineman(p);
                 players[i].position = World(clip.At(p,time));
                 Vector3 forward = p <= 10 ? Vector3.forward : Vector3.back;
                 if (line && p != clip.target)

@@ -164,7 +164,6 @@ namespace Quarterback
             State = Phase.Playbook;
         }
 
-        public string Read { get; private set; }
         public void Select(int play, Coverage? shell = null)
         {
             float spot = Line = Drive.Spot;
@@ -181,9 +180,6 @@ namespace Quarterback
             Routes = Playbook.Build(play, spot, i => runners[i]);
             Coverage look = shell ?? (Match!=null && random.Next(100)<40 ? Match.Preferred :
                 Help>=0 && random.Next(2)==0 ? Coverage.One : (Coverage)random.Next(6));
-            int awareness = Match?.Career?.Skills[6] ?? 0;
-            Read = awareness >= 85 ? "COVER "+look.ToString().ToUpperInvariant() :
-                awareness >= 75 ? ((int)look<=(int)Coverage.One ? "MAN" : "ZONE") : "";
             Defense = new Defense(look, spot,
                 coverage ?? Movement.Coverage, coverage == null ? physics : null, coverage == null ? Match?.Away.Backs : null);
             for (int i = 0; i < 5; i++)
@@ -210,7 +206,6 @@ namespace Quarterback
             if (Match!=null) Match.Stopped=false;
             snappedAt = timestamp;
             State = Phase.Live;
-            Capture?.Invoke(this);
         }
 
         // Input System event times and realtimeSinceStartup use the same time base.
@@ -303,7 +298,7 @@ namespace Quarterback
             arc = Math.Min(1, hi) * (Kind == Pass.Bullet ? .65f : Kind == Pass.Touch ? 3 : 7);
             if (qb!=null)
             {
-                if (Kind==Pass.Touch) arc*=1+(qb.Skills[7]-75)*.009f;
+                if (Kind==Pass.Touch) arc*=1+(qb.Skills[6]-75)*.009f;
                 float depth=landing.Y-Drive.Spot;
                 float pressure=Math.Clamp(1.25f-(float)(Throw.Limit-Time),0,1);
                 float spread=(100-qb.Accuracy(depth))*.018f*(1+Math.Clamp(depth/20,0,2))
@@ -445,7 +440,6 @@ namespace Quarterback
                     if (Throw.Sack) Finish(Outcome.Sack);
                     else Launch();
                 }
-                Capture?.Invoke(this);
             }
         }
     }

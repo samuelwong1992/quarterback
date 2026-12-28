@@ -68,7 +68,7 @@ namespace Quarterback
                     session.StartMatch(Team.All[style],Team.All[player.Opponent],player);
                     session.Select(7,Coverage.One);
                     Check(session.Throw.Delay==player.Windup,"release profile");
-                    Check((session.Read!="")== (player.Skills[6]>=75),"pre-snap read");
+                    Check(player.Skills.Length==7,"seven QB ratings");
                     session.Snap();
                     session.Advance(1.2);
                     session.Throw.Press(2,1,session.Time,true);
@@ -902,8 +902,7 @@ namespace Quarterback
 
         static void Experience()
         {
-            var film=new Film();
-            var g=new Game(43){Eleven=true,Tracking=true,Capture=film.Sample};
+            var g=new Game(43){Eleven=true,Tracking=true};
             g.Start();
             g.Select(1,Coverage.Three);
             double balanced=g.Throw.Limit;
@@ -922,10 +921,6 @@ namespace Quarterback
             g.Advance(.6);
             g.Throw.Press(1,1,g.Time,true);
             g.Advance(25);
-            Check(film.Ready && film.Clip.target==2 && film.Clip.release<1,"film release");
-            Check(film.BallAt(0,out _)==new Vector2(0,17) &&
-                Vector2.Distance(film.BallAt(film.Clip.Duration,out _),g.Ball)<.001f,"scrub ball");
-            Check(Challenge.Grade(film.Clip,0,0,out _)==0,"challenge expiration");
             Vector2[] Look(float gaze)
             {
                 var x=new Game(432){Tracking=true,LookX=gaze};

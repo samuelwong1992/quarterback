@@ -30,15 +30,14 @@ Tap a numbered receiver before the snap, then pick one of eight hot routes. **Or
 
 Zone defenders follow the quarterback’s gaze. Look off a safety, then turn back to the intended receiver. **Pump** works once per play and locks the throwing arm for 0.48 seconds. Repeated targets attract extra help. A defender’s response depends on their reaction rating.
 
-## Live It and film
+## Live It and settings
 
 - In **Live It**, tap **Your Turn** on a replay. Snap, read the defense and tap your receiver. The game projects your pass against the recorded tracks. An open completion earns 60 points, matching the original target earns 20 more and release timing can add 20.
-- **Replay** on the results screen shows the previous play. Pick a camera, toggle receiver paths, drag the timeline or cycle through normal, half and quarter speed. **Save** keeps the clip in **Film Room**. The ninth saved clip replaces the oldest. The eight slots are shared across careers and game modes.
-- **Game Day** controls the QB’s gear, sound, announcer, vibration, weather and lighting. Wind affects flight, wet conditions increase drops and bad weather reduces kick odds. Dome games stay dry. Announcer speech uses the iOS system voice.
+- **Settings** includes credits and the **Game Day** controls for the QB’s gear, sound, announcer, vibration, weather and lighting. Wind affects flight, wet conditions increase drops and bad weather reduces kick odds. Dome games stay dry. Announcer speech uses the iOS system voice.
 
 ## Format and career
 
-Tap **7 v 7** or **11 v 11** on the main menu to switch formats. The preference persists across launches. In 7v7, the center blocks one defender and the sack timer lasts five seconds. In 11v11, five blockers face five rushers. The timer tracks the first rusher to reach the quarterback. Try both formats with Quick Play, Play Game or Career.
+Open **Settings** and tap **7 v 7** or **11 v 11** to switch formats. The preference persists across launches. In 7v7, the center blocks one defender and the sack timer lasts five seconds. In 11v11, five blockers face five rushers. The timer tracks the first rusher to reach the quarterback. Try both formats with Quick Play, Play Game or Career.
 
 In team selection, SPD controls speed, ACC controls acceleration and AGI controls cuts and changes of direction. OL and DL are pass protection and pass rush grades. These are fictional ratings. Quick Play uses randomly varied athletic profiles and neutral line grades.
 
