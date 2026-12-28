@@ -58,7 +58,7 @@ namespace Quarterback
                 for (int row = 1; row < 12; row++)
                     for (int col = 1; col < 16; col++)
                     {
-                        float x = safe.xMin + (area.x + area.width*col/16)*scale;
+                        float x = safe.xMin + (area.x + area.width-area.height*.75f*col/16)*scale;
                         float y = safe.yMax - (area.y + area.height*.55f*row/12)*scale;
                         Color pixel = frame.GetPixelBilinear(x/Screen.width,y/Screen.height);
                         float contrast = option switch
@@ -66,7 +66,7 @@ namespace Quarterback
                             MenuOption.QuickPlay => pixel.g-pixel.b,
                             MenuOption.LiveIt => pixel.b-pixel.r,
                             MenuOption.PlayGame => pixel.r-pixel.b,
-                            _ => pixel.b-pixel.g
+                            _ => pixel.b-pixel.r
                         };
                         if (contrast > .2f) colored++;
                     }
@@ -99,23 +99,12 @@ namespace Quarterback
 
         void MainMenu()
         {
-            if (showingCredits)
-            {
-                Acknowledgements();
-                return;
-            }
-            Box(Extra(0),"FILM ROOM",17,Panel,Color.white);
-            Box(Extra(1),"GAME DAY",17,Panel,Accent);
             Rect first = ModeCard(MenuOption.QuickPlay);
             float left = first.x, y = first.y-48;
             for (int i=0; i<3; i++)
                 Segment(new Vector2(left+4+i*11,y+17),new Vector2(left+15+i*11,y-17),Accent,7);
-            FitTitle(new Rect(left+45,y-31,CareerButton.x-left-54,62),"QUARTERBACK",44,Color.white);
-            Box(CareerButton,"CAREER",18,Accent,Navy);
-            Box(FormatButton,game.Eleven ? "11 v 11" : "7 v 7",18,Panel,Ice);
-            Rect credits = CreditsButton;
-            Rounded(credits,Panel,12);
-            Label(credits,"Credits",16,Ice);
+            FitTitle(new Rect(left+45,y-31,SettingsButton.x-left-54,62),"QUARTERBACK",44,Color.white);
+            Box(SettingsButton,"SETTINGS",18,Panel,Ice);
 
             DrawMode(MenuOption.QuickPlay,modeArt,Accent,"QUICK PLAY",
                 game.CanResume ? "RESUME DRIVE" : "80-YARD DRIVE",
@@ -123,12 +112,13 @@ namespace Quarterback
             DrawMode(MenuOption.LiveIt,modeArt,Ice,"LIVE IT","REPLAY","Replay as a QB, WR or RB.");
             DrawMode(MenuOption.PlayGame,teamArt,new Color32(255,164,79,255),
                 "PLAY GAME","TEAM PLAY","Lead your team to victory.");
+            DrawMode(MenuOption.Career,modeArt,new Color32(204,155,255,255),
+                "CAREER","MY QB","Build your QB across seasons.");
         }
 
         void Acknowledgements()
         {
-            BackToMenu();
-            Heading(new Rect(Mid-200,4,400,48),"ACKNOWLEDGEMENTS",30,Color.white);
+            TitleBar("CREDITS",()=>OpenSheet(Sheet.Settings));
             Rounded(new Rect(Mid-299,61,598,381),Panel,16);
             Rounded(new Rect(Mid-165,75,330,76),Color.white,10);
             if (statsBombLogo == null) statsBombLogo = Resources.Load<Texture2D>("StatsBomb");
@@ -137,12 +127,12 @@ namespace Quarterback
             Label(new Rect(Mid-285,154,570,32),"Tracking data provided by StatsBomb",21,Color.white);
             Label(new Rect(Mid-285,193,570,26),"The local research library uses StatsBomb Open Data",16,Muted);
             Label(new Rect(Mid-285,217,570,26),"to study player movement in NFL games.",16,Muted);
-            Box(CreditLink(0),"View data source",17,Ice,Navy);
-            Box(CreditLink(1),"Public Data User Agreement",16,Navy,Ice);
+            Key(CreditLink(0),"View data source",()=>Application.OpenURL("https://github.com/hudl/amf-open-data"));
+            Key(CreditLink(1),"Public Data User Agreement",()=>Application.OpenURL("https://github.com/hudl/amf-open-data/blob/main/LICENSE.pdf"));
             Label(new Rect(Mid-290,320,580,28),"American Football Player by Stuffed Dog Digital",18,Color.white);
             Label(new Rect(Mid-290,346,580,26),"Adapted mesh, uniform, rig and animations",16,Muted);
-            Box(CreditLink(2),"View player model",17,Ice,Navy);
-            Box(CreditLink(3),"CC BY 4.0 license",16,Navy,Ice);
+            Key(CreditLink(2),"View player model",()=>Application.OpenURL("https://sketchfab.com/3d-models/american-football-player-10bf41a1c05a4c9cb74676b7dd8cb18e"));
+            Key(CreditLink(3),"CC BY 4.0 license",()=>Application.OpenURL("https://creativecommons.org/licenses/by/4.0/"));
             Label(new Rect(Mid-325,453,650,26),"Other replay sources",16,Ice);
             Label(new Rect(Mid-325,480,650,32),"nflverse  /  NFL Big Data Bowl  /  Internet Archive tracking data",16,Muted);
         }
@@ -150,27 +140,29 @@ namespace Quarterback
         void DrawMode(MenuOption option, Texture2D sheet, Color tint, string title, string tag, string detail)
         {
             Rect card = ModeCard(option);
+            Rounded(card,Panel,12);
+            float artWidth = card.height*.75f;
             if (sheet != null)
             {
-                bool rightHalf = option == MenuOption.LiveIt;
-                GUI.BeginGroup(card);
-                GUI.DrawTexture(new Rect(rightHalf ? -card.width : 0,0,2*card.width,card.height),sheet);
-                GUI.EndGroup();
+                bool rightHalf = option == MenuOption.LiveIt || option == MenuOption.Career;
+                var art = new Rect(card.xMax-artWidth,card.y,artWidth,card.height);
+                var uv = new Rect(rightHalf ? .5f : 0,0,.5f,1);
+                if (option == MenuOption.Career)
+                {
+                    uv = new Rect(1,0,-.5f,1);
+                    GUI.color = tint;
+                }
+                GUI.DrawTextureWithTexCoords(art,sheet,uv);
+                GUI.color = Color.white;
             }
-
-            float w = card.width, x = card.x+w*.055f;
-            float y = card.yMax-w*.46f;
-            Fill(new Rect(card.x,y,w,card.yMax-y),new Color32(7,14,28,174));
-            Box(new Rect(x,y-w*.05f,w*.58f,w*.10f),tag,Mathf.RoundToInt(w*.055f),tint,Navy);
-            Heading(new Rect(x,y+w*.055f,w*.88f,w*.23f),title,
-                Mathf.RoundToInt(w*.18f),Color.white,TextAnchor.MiddleLeft);
-            Chevron(new Vector2(card.xMax-w*.05f,y+w*.17f),1,tint);
+            float x = card.x+16, w = card.width-artWidth-28;
+            Box(new Rect(x,card.y+28,w,28),tag,14,tint,Navy);
+            FitTitle(new Rect(x,card.y+60,w,68),title,40,Color.white);
             bool wrap = font.wordWrap;
             font.wordWrap = true;
-            LeftLabel(new Rect(x-3,y+w*.245f,w*.89f+6,w*.20f),detail,
-                Mathf.Max(11,Mathf.RoundToInt(w*.062f)),Color.white);
+            Label(new Rect(x,card.y+128,w,62),detail,16,Color.white);
             font.wordWrap = wrap;
-            Fill(new Rect(card.x,card.yMax-4,w,4),tint);
+            Fill(new Rect(card.x,card.yMax-4,card.width,4),tint);
         }
 
         void LeftLabel(Rect area, string text, int size, Color ink)
@@ -478,8 +470,6 @@ namespace Quarterback
             if (ready)
             {
                 Box(new Rect(Mid-155,68,310,43),Situation(),21,Navy,Color.white);
-                if (!string.IsNullOrEmpty(game.Read))
-                    Box(new Rect(Mid-96,150,192,30),game.Read,16,Navy,Ice);
                 Box(ProtectButton,"PROTECTION",16,Panel,Ice);
                 Rounded(Snap,Accent,12);
                 Heading(Snap,"SNAP",34,Navy);
@@ -527,13 +517,10 @@ namespace Quarterback
             var previous = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(new Vector3(safe.xMin,Screen.height-safe.yMax,0),Quaternion.identity,new Vector3(scale,scale,1));
             Rect screen = new Rect(-safe.xMin/scale,(safe.yMax-Screen.height)/scale,Screen.width/scale,Screen.height/scale);
-            if(sheet!=Sheet.Film)
-            {
-                if (game.State == Phase.Menu || game.State == Phase.Teams || game.State == Phase.Playbook ||
-                    (game.State == Phase.LiveIt && clip == null)) Fill(screen,Navy);
-                else if (game.State == Phase.Result || game.State == Phase.Resolution)
-                    Fill(screen,new Color(.02f,.04f,.09f,.72f));
-            }
+            if (game.State == Phase.Menu || game.State == Phase.Teams || game.State == Phase.Playbook ||
+                (game.State == Phase.LiveIt && clip == null)) Fill(screen,Navy);
+            else if (game.State == Phase.Result || game.State == Phase.Resolution)
+                Fill(screen,new Color(.02f,.04f,.09f,.72f));
 
             if(sheet==Sheet.Closed) Atmosphere();
             if(sheet!=Sheet.Closed) ToolsScreen();
@@ -546,7 +533,6 @@ namespace Quarterback
             else
             {
                 Scoreboard();
-                if(tape?.Clip.times!=null) Box(ReviewButton,"REPLAY",18,Panel,Ice);
             }
             GUI.matrix = previous;
         }

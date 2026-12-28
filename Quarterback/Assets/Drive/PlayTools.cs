@@ -4,14 +4,12 @@ namespace Quarterback
 {
     public sealed partial class DriveController
     {
-        enum Sheet { Closed, Routes, Plan, Broadcast, Film, Clips, Scout, Press, Museum, Offers, Gear }
+        enum Sheet { Closed, Routes, Plan, Broadcast, Settings, Credits, Scout, Press, Museum, Offers }
         Sheet sheet;
         int routeNumber;
         Rect ToolsButton => new Rect(318,4,120,44);
         Rect ProtectButton => new Rect(width-166,163,156,46);
         Rect PumpButton => new Rect(Mid-60,355,120,56);
-        Rect ReviewButton => new Rect(12,460,160,54);
-        Rect Extra(int i) => CellAt(i,2,478,50);
 
         void OpenSheet(Sheet next)
         {
@@ -27,11 +25,10 @@ namespace Quarterback
         void ToolsScreen()
         {
             careerButtons.Clear();
-            if (sheet==Sheet.Film) { FilmHud(); return; }
             if (sheet==Sheet.Broadcast) { Broadcast(); return; }
             Fill(new Rect(0,0,width,H),Navy);
-            if (sheet==Sheet.Clips) { LibraryHud(); return; }
-            if (sheet==Sheet.Gear) { GearHud(); return; }
+            if (sheet==Sheet.Credits) { Acknowledgements(); return; }
+            if (sheet==Sheet.Settings) { GearHud(); return; }
             if (sheet>=Sheet.Scout) { FrontOffice(); return; }
             if (sheet==Sheet.Routes)
             {
@@ -77,24 +74,19 @@ namespace Quarterback
             }
             Key(CellAt(0,2,133,60),$"Timeout  •  {m.Timeouts} left"+(m.Stopped ? "   (stopped)" : ""),()=>{m.Timeout(); CloseSheet();});
             Key(CellAt(1,2,133,60),m.Hurry ? "HURRY UP" : "Normal tempo",()=>m.Hurry=!m.Hurry,m.Hurry);
-            Key(CellAt(0,2,218,60),"SPIKE",()=>{tape=null; game.ClockPlay(true); CloseSheet();});
-            Key(CellAt(1,2,218,60),"KNEEL",()=>{tape=null; game.ClockPlay(false); CloseSheet();});
+            Key(CellAt(0,2,218,60),"SPIKE",()=>{game.ClockPlay(true); CloseSheet();});
+            Key(CellAt(1,2,218,60),"KNEEL",()=>{game.ClockPlay(false); CloseSheet();});
             Key(CellAt(0,1,303,54),m.GoTwo ? "After TD   /   Play for two" : "After TD   /   Automatic extra point",()=>m.GoTwo=!m.GoTwo,m.GoTwo);
             if(game.Drive.Down==4)
             {
-                Key(CellAt(0,2,393,65),"PUNT",()=>{tape=null; game.Punt(); CloseSheet();});
-                if(game.CanKick) Key(CellAt(1,2,393,65),$"KICK   {117-game.Drive.Spot:0} yd   {m.KickOdds(game.Drive.Spot):P0}",()=>{tape=null; game.Kick(); CloseSheet();},true);
+                Key(CellAt(0,2,393,65),"PUNT",()=>{game.Punt(); CloseSheet();});
+                if(game.CanKick) Key(CellAt(1,2,393,65),$"KICK   {117-game.Drive.Spot:0} yd   {m.KickOdds(game.Drive.Spot):P0}",()=>{game.Kick(); CloseSheet();},true);
             }
             else TextAt(CellAt(0,1,392,50),"Punts and field goals become available on fourth down.",16,Muted);
         }
 
         bool ToolPress(Phase shown,Vector2 p)
         {
-            if(shown==Phase.Menu && !showingCredits)
-            {
-                if(Extra(0).Contains(p)) { OpenSheet(Sheet.Clips); return true; }
-                if(Extra(1).Contains(p)) { OpenSheet(Sheet.Gear); return true; }
-            }
             if(shown==Phase.Playbook)
             {
                 if(game.Match!=null && ToolsButton.Contains(p))
@@ -108,17 +100,12 @@ namespace Quarterback
                 for(int i=0;i<5;i++) if(Button(i).Contains(p)) { routeNumber=i; OpenSheet(Sheet.Routes); return true; }
             }
             if(shown==Phase.Live && PumpButton.Contains(p)) { game.Pump(); return true; }
-            if(shown==Phase.Resolution || shown==Phase.Result)
-            {
-                if(ReviewButton.Contains(p) && tape?.Clip.times!=null) { Watch(tape); return true; }
-            }
             return false;
         }
 
         void StartCamera()
         {
             game.Tracking=true;
-            BeginTape();
             transform.position=Field.World(game.QB,QuarterbackEyeHeight);
             ResetView();
             field.Align(game);

@@ -18,24 +18,24 @@ namespace Quarterback
         public static readonly string[] Styles = {"Field General","Gunslinger","Precision Passer",
             "Quick Release","Pocket Commander","Balanced"};
         public static readonly string[] Attributes = {"Throw power","Short accuracy","Medium accuracy",
-            "Deep accuracy","Release speed","Under pressure","Awareness","Touch"};
+            "Deep accuracy","Release speed","Under pressure","Touch"};
         static readonly int[,] Initial = {
-            {76,80,82,72,77,78,90,79}, {92,72,76,85,75,70,70,69},
-            {74,88,85,73,76,75,79,87}, {76,86,78,69,91,81,75,76},
-            {82,77,81,77,72,90,82,73}, {80,79,79,76,78,77,78,78}
+            {76,80,82,72,77,78,79}, {92,72,76,85,75,70,69},
+            {74,88,85,73,76,75,87}, {76,86,78,69,91,81,76},
+            {82,77,81,77,72,90,73}, {80,79,79,76,78,77,78}
         };
         public int Version = 2, TeamIndex = -1, Season = 1, Number = 12, Style = 5;
         public string Name = "Rookie", Last = "", Result = "";
         public bool LeftHanded, Retired, Eleven = true;
-        public int Games, Victories, Titles, Awards, XP, Points, LastXP;
-        public int[] Skills = new int[8], Chemistry = new int[5], Catches = new int[5];
+        public int Games, Victories, Titles, Awards, XP, Points, LastXP, XPTenths;
+        public int[] Skills = new int[Attributes.Length], Chemistry = new int[5], Catches = new int[5];
         public Passing Total = new Passing(), Postseason = new Passing(), Best = new Passing();
         public List<Passing> GameLog = new List<Passing>();
         public List<SeasonSummary> History = new List<SeasonSummary>();
         public League League = new League();
         public bool Finished => League.Champion >= 0;
         public int Opponent => League.Current(TeamIndex)?.Other(TeamIndex) ?? -1;
-        public int Overall => (Skills.Sum()+4)/8;
+        public int Overall => (Skills.Sum()+Skills.Length/2)/Skills.Length;
         [NonSerialized] Team[] rosters;
         public Team Club(int team)
         {
@@ -63,7 +63,7 @@ namespace Quarterback
         {
             bool ClubId(int id) => id>=0 && id<Team.All.Length;
             if (Version!=2 || !ClubId(TeamIndex) || Season<1 || Style<0 || Style>=Styles.Length ||
-                string.IsNullOrWhiteSpace(Name) || Skills?.Length!=8 || Skills.Any(x=>x<1 || x>99) ||
+                string.IsNullOrWhiteSpace(Name) || Skills?.Length!=Attributes.Length || Skills.Any(x=>x<1 || x>99) ||
                 Catches?.Length!=5 || Chemistry?.Length!=5 || Chemistry.Any(x=>x<0 || x>99) ||
                 Total==null || Postseason==null || Best==null || GameLog==null || GameLog.Any(p=>p==null) ||
                 History==null || History.Any(h=>h==null || h.Stats==null || !ClubId(h.Club) ||
@@ -93,7 +93,7 @@ namespace Quarterback
         {
             if (TeamIndex>=0) return;
             Style=style;
-            for (int i=0; i<8; i++) Skills[i]=Initial[style,i];
+            for (int i=0; i<Skills.Length; i++) Skills[i]=Initial[style,i];
         }
 
         public void Sign(int team)
@@ -163,6 +163,10 @@ namespace Quarterback
                     Mvp=League.Mvp, Wins=RecordRow.Wins, Losses=RecordRow.Losses, Ties=RecordRow.Ties,
                     Stats=RecordRow.Pass, Result=Result });
             }
+            // Carry half points forward so odd touchdown totals never lose XP.
+            int tenths=LastXP*7+XPTenths;
+            LastXP=tenths/10;
+            XPTenths=tenths%10;
             XP+=LastXP;
             Points+=XP/100;
             XP%=100;

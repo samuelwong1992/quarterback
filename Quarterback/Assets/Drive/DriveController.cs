@@ -71,25 +71,17 @@ namespace Quarterback
 
         const string PadSideKey = "RightPad";
         Rect HomeButton => new Rect(12,5,112,44);
-        bool showingCredits;
-        Rect CreditsButton
-        {
-            get
-            {
-                Rect card = ModeCard(MenuOption.PlayGame);
-                return new Rect(card.xMax-134,card.y-70,134,44);
-            }
-        }
+        Rect SettingsButton => new Rect(ModeCard(MenuOption.LiveIt).xMax-144,18,144,48);
         Rect CreditLink(int index) => new Rect(Mid-263+(index%2)*272,index<2 ? 264 : 382,254,46);
-        enum MenuOption { QuickPlay, LiveIt, PlayGame }
+        enum MenuOption { QuickPlay, LiveIt, PlayGame, Career }
 
         Rect ModeCard(MenuOption option)
         {
             const float gap = 12;
-            float w = Mathf.Min(312,(width-40-2*gap)/3);
-            float h = Mathf.Min(370,w*4/3);
-            float left = Mid-(3*w+2*gap)/2;
-            return new Rect(left+(int)option*(w+gap),(H-h)/2+13,w,h);
+            float w = Mathf.Min(462,(width-40-gap)/2);
+            float h = (H-100-gap)/2;
+            int i = (int)option;
+            return new Rect(Mid-w-gap/2+i%2*(w+gap),84+i/2*(h+gap),w,h);
         }
 
         Rect Action => new Rect(Mid-116, game.State == Phase.Result ? 453 : game.BetweenDrives ? 399 : 370, 232, 66);
@@ -326,11 +318,7 @@ namespace Quarterback
                 Pointer(shown, mouse.lastUpdateTime, -2, mouse.position.ReadValue(),
                     mouse.leftButton.wasPressedThisFrame, mouse.leftButton.wasReleasedThisFrame);
 
-            if (sheet!=Sheet.Closed)
-            {
-                if(sheet==Sheet.Film) FilmUpdate();
-                return;
-            }
+            if (sheet!=Sheet.Closed) return;
             if ((game.State == Phase.LiveIt && clip == null) || game.State == Phase.Playbook)
             {
                 var scroll = game.State == Phase.LiveIt ? replayScroll : picker;
@@ -361,7 +349,6 @@ namespace Quarterback
             Vector2 p = GuiPoint(screen);
             if(sheet!=Sheet.Closed)
             {
-                if(sheet==Sheet.Film && FilmScrub(p,down,id,up)) return;
                 if(down) CareerInput(p);
                 return;
             }
@@ -385,27 +372,8 @@ namespace Quarterback
             {
                 if (shown != game.State) return;
                 if (shown == Phase.LiveIt) ReplayInput(id,p,timestamp,down,up,canceled);
-                else if (showingCredits)
-                {
-                    if (!down) return;
-                    if (HomeButton.Contains(p)) showingCredits = false;
-                    else if (CreditLink(0).Contains(p))
-                        Application.OpenURL("https://github.com/hudl/amf-open-data");
-                    else if (CreditLink(1).Contains(p))
-                        Application.OpenURL("https://github.com/hudl/amf-open-data/blob/main/LICENSE.pdf");
-                    else if (CreditLink(2).Contains(p))
-                        Application.OpenURL("https://sketchfab.com/3d-models/american-football-player-10bf41a1c05a4c9cb74676b7dd8cb18e");
-                    else if (CreditLink(3).Contains(p))
-                        Application.OpenURL("https://creativecommons.org/licenses/by/4.0/");
-                }
-                else if (down && CreditsButton.Contains(p)) showingCredits = true;
-                else if (down && FormatButton.Contains(p))
-                {
-                    game.Eleven = !game.Eleven;
-                    PlayerPrefs.SetInt("Eleven",game.Eleven ? 1 : 0);
-                    PlayerPrefs.Save();
-                }
-                else if (down && CareerButton.Contains(p)) OpenCareer();
+                else if (down && SettingsButton.Contains(p)) OpenSheet(Sheet.Settings);
+                else if (down && ModeCard(MenuOption.Career).Contains(p)) OpenCareer();
                 else if (down && ModeCard(MenuOption.PlayGame).Contains(p))
                 {
                     inCareer = false;

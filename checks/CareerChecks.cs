@@ -36,6 +36,7 @@ static class CareerChecks
         g.TickMatch(600);
         g.Advance(6);
         Require(player.Record(g.Match),"opening result");
+        Require(player.LastXP==35 && player.XP==35,"completed game XP");
         return string.Join("|",player.League.Schedule.Where(f=>f.Played).Select(f=>f.Display));
     }
 

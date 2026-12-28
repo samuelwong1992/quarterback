@@ -2,7 +2,7 @@
 
 ## First game
 
-Choose **Career** and one of three slots. Tap the name to type it, cycle the number between 1 and 19 and choose a throwing hand. Compare the six passing styles by tapping their names. The eight bars show your starting ratings. Pick either 7v7 or 11v11. The choice stays with the save.
+Choose **Career** and one of three slots. Tap the name to type it, cycle the number between 1 and 19 and choose a throwing hand. Compare the six passing styles by tapping their names. The seven bars show your starting ratings. Pick either 7v7 or 11v11. The choice stays with the save.
 
 Choose any club and review its receivers, defensive backs and line ratings. **All Teams** returns to the list. **Sign & Start** makes you the starter and opens the home screen. Tap **Play Game** to begin a ten-minute fixture.
 
@@ -20,9 +20,9 @@ The game clock starts on the first snap of regulation and each overtime period. 
 | Stats | Switch between regular season, current playoffs and lifetime passing totals. |
 | Legacy | Review seasons, the trophy room, news and all-time legacy rankings. Retirement requires confirmation and preserves the slot for viewing. |
 
-Throw power affects pass velocity. Short, medium and deep accuracy control placement under 10 yards, from 10 to under 20 and at 20 or more. Pressure can increase the miss distance in the final 1.25 seconds before a sack. The pressure rating limits that increase. Catchable passes can still be contested or dropped. Release speed affects the tap, double-tap and hold window. Touch improves the arc of touch passes. Awareness reveals man or zone at 75 and the specific coverage at 85. Throwing hand sets the release side.
+Throw power affects pass velocity. Short, medium and deep accuracy control placement under 10 yards, from 10 to under 20 and at 20 or more. Pressure can increase the miss distance in the final 1.25 seconds before a sack. The pressure rating limits that increase. Catchable passes can still be contested or dropped. Release speed affects the tap, double-tap and hold window. Touch improves the arc of touch passes. Throwing hand sets the release side.
 
-Each completion adds one chemistry with the receiver, up to six per game and 99 overall. Chemistry reduces placement error. Every 100 XP gives one upgrade point. A completed game gives 50 XP, a win 100, each passing TD 25 and every 50 passing yards 10. Meeting the displayed goal gives 50. With ten or more attempts, 70% completions earns 40 and avoiding interceptions earns 30. A playoff win adds 150, an MVP award adds 750 and a championship adds 500. Level costs increase from 1 to 12 points. Ratings cap at 99.
+Each completion adds one chemistry with the receiver, up to six per game and 99 overall. Chemistry reduces placement error. Every 100 XP gives one upgrade point. A completed game gives 35 XP, a win 70, each passing TD 17.5 and every 50 passing yards 7. Half points carry over. Meeting the displayed goal gives 35. With ten or more attempts, 70% completions earns 28 and avoiding interceptions earns 21. A playoff win adds 105, an MVP award adds 525 and a championship adds 350. Level costs increase from 1 to 12 points. Ratings cap at 99.
 
 ## Season rules
 

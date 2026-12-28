@@ -26,8 +26,6 @@ namespace Quarterback
         }
         Match recorded;
         string typed;
-        Rect CareerButton => new Rect(CreditsButton.x-230,CreditsButton.y,116,44);
-        Rect FormatButton => new Rect(CreditsButton.x-106,CreditsButton.y,98,44);
         float Span => Mathf.Min(width-28,940);
         float Edge => Mid-Span/2;
 
@@ -196,7 +194,7 @@ namespace Quarterback
                 int style=i;
                 Key(CellAt(i%3,3,140+i/3*57,48),Career.Styles[i],()=>career.SetStyle(style),career.Style==i);
             }
-            for (int i=0;i<8;i++)
+            for (int i=0;i<career.Skills.Length;i++)
             {
                 Rect r=CellAt(i%2,2,267+i/2*40,36);
                 LeftLabel(new Rect(r.x+5,r.y,140,36),Career.Attributes[i],15,Color.white);

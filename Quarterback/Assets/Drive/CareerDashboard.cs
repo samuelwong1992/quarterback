@@ -85,7 +85,7 @@ namespace Quarterback
             }
             TextAt(Strip(a,257),career.Last=="" ? "Season opener" : career.Last+
                 (career.LastXP>0 ? $"    +{career.LastXP} XP" : ""),16,Accent);
-            if (career.MetGoal) TextAt(Strip(a,289,22),"Last goal achieved   +50 XP included",12,Accent);
+            if (career.MetGoal) TextAt(Strip(a,289,22),"Last goal achieved   +35 XP included",12,Accent);
             TextAt(Strip(b,9),"REGULAR SEASON    /    "+row.Record,17,Ice);
             FitTitle(Strip(b,52,64),$"{row.Pass.Yards:0}   YARDS",36,Color.white);
             TextAt(Strip(b,124),$"{row.Pass.Touchdowns} TD     {row.Pass.Picks} INT     {row.Pass.Percent:0.0}% CMP",18,Color.white);
@@ -96,7 +96,7 @@ namespace Quarterback
             bar.width*=career.XP/100f;
             Fill(bar,Accent);
             TextAt(Strip(b,268),career.Finished || career.Retired ? "Season totals exclude playoffs" :
-                career.Objective+"   +50 XP",15,Muted);
+                career.Objective+"   +35 XP",15,Muted);
             if (career.Retired)
                 Key(CellAt(0,1,457,60),"VIEW LEGACY",()=>{tab=6; page=0;},true);
             else if (career.Finished)
@@ -122,7 +122,7 @@ namespace Quarterback
         void Development()
         {
             TextAt(CellAt(0,1,112,42),$"{Career.Styles[career.Style]}    /    {(career.LeftHanded ? "Left" : "Right")}-handed    /    {career.Points} points    /    {career.XP} XP",18,Ice);
-            for (int i=0;i<8;i++)
+            for (int i=0;i<career.Skills.Length;i++)
             {
                 int index=i, current=career.Skills[i], cost=career.Cost(i);
                 Rect r=CellAt(i%2,2,163+i/2*73,66);
@@ -137,7 +137,6 @@ namespace Quarterback
                 else Box(buy,cost==0 ? "MAX" : $"{cost} PT",15,Navy,Muted);
             }
             TextAt(CellAt(0,1,460,30),"100 XP earns 1 point. Tap a highlighted price to buy one rating level.",15,Muted);
-            TextAt(CellAt(0,1,492,30),"Awareness 75 reveals man or zone. At 85 you see the coverage.",15,Ice);
         }
 
         void Roster()
