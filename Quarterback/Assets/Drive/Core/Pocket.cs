@@ -7,6 +7,9 @@ namespace Quarterback
     public sealed class PassRush
     {
         readonly float[] baseline=new float[5], release = new float[5], travel = new float[5];
+        public int StrongestBlock { get; private set; }
+        public float EscapeTime(int lane) => release[lane];
+        public int FirstLane { get; private set; }
         public float Contact { get; private set; } = float.PositiveInfinity;
         public PassRush(Random rng, int protection, int rush)
         {
@@ -36,7 +39,13 @@ namespace Quarterback
                     _=>0
                 };
                 release[i]=Math.Max(1.05f,baseline[i]+shift);
-                Contact=Math.Min(Contact,release[i]+travel[i]);
+                if (i==0 || release[i]>release[StrongestBlock]) StrongestBlock=i;
+                float arrival=release[i]+travel[i];
+                if (arrival<Contact)
+                {
+                    Contact=arrival;
+                    FirstLane=i;
+                }
             }
         }
 

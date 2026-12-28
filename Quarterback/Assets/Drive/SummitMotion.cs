@@ -258,6 +258,18 @@ namespace Quarterback
                 if (Valid) Solve(foot.position+Vector3.ClampMagnitude(offset,.245f),foot.rotation);
             }
 
+            public void Settle(Transform root,float side,float weight)
+            {
+                if (!Valid || weight<=0) return;
+                Vector3 stance=root.TransformPoint(side*.19f,.12f,side*.23f);
+                Solve(Vector3.Lerp(foot.position,stance,weight),foot.rotation);
+            }
+
+            public void Place(Vector3 goal,float weight)
+            {
+                if (Valid) Solve(Vector3.Lerp(foot.position,goal,weight),foot.rotation);
+            }
+
             void Solve(Vector3 goal,Quaternion finish)
             {
                 // Solve in field space and preserve the animated knee plane.

@@ -103,6 +103,7 @@ namespace Quarterback
         public struct Back
         {
             public V Velocity, Facing;
+            public bool BitOnFake;
             public Stance Mode;
             public int Assignment, Reactions;
             public float HipTime;
@@ -220,6 +221,7 @@ namespace Quarterback
             {
                 Movement settings = profiles[i];
                 ref Back back = ref Backs[i];
+                back.BitOnFake=false;
                 V here = Players[i];
                 bool match = man && i < 5;
                 V aim;
@@ -270,7 +272,8 @@ namespace Quarterback
                     // Deep help follows the eyes. A quicker read reduces the displacement.
                     float bite=Math.Clamp(settings.ReactionScale,.65f,1.3f);
                     aim.X+=pull*bite*(deepZone[i] ? 1 : .38f);
-                    if (fooled && Math.Abs(aim.X-pull*2)<8) aim.Y-=2.4f*bite;
+                    back.BitOnFake=fooled && Math.Abs(aim.X-pull*2)<8;
+                    if (back.BitOnFake) aim.Y-=2.4f*bite;
                 }
                 aim.Y = Math.Min(108, aim.Y);
                 aim.X = Math.Clamp(aim.X,-Game.Side,Game.Side);

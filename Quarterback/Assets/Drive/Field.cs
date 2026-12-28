@@ -328,6 +328,7 @@ namespace Quarterback
             art.gameObject.SetActive(game.State == Phase.Ready);
             ReadPass(game);
             ShowCenter(game);
+            if (game.State==Phase.Flight || game.State==Phase.Run) LateRush(game);
             for (int i = 0; i < 12; i++)
             {
                 if (i == 5) continue;
@@ -351,19 +352,23 @@ namespace Quarterback
                 PosePlayer(i,stride[i]+i,World(velocity),cut,i>=6,
                     i == game.Throw.Target && (game.State == Phase.Flight || game.State == Phase.Run),
                     game.SecondsFromArrival,World(game.QB)-pos);
+                if (i>=6) ReactToFake(game,i);
             }
-            if (game.ContestDefender>=0 && roster[game.ContestDefender+6]!=null)
+            if (game.State==Phase.Ready) BeforeSnap(game);
+            if (game.PlayOutcome==null) CoverageMotion(game);
+            if (HasFinish(game))
             {
-                FinishContest(game);
+                AnimateFinish(game);
                 return;
             }
             bool flying = game.State == Phase.Flight;
             ball.gameObject.SetActive(flying || game.State == Phase.Run);
             int target = game.Throw.Target;
+            if (game.State==Phase.Ready || game.State==Phase.Live && game.Time<.115) CenterSnap(game);
             if (flying)
             {
                 ball.position = World(game.Ball,game.Height);
-                GuideCatch(game.SecondsFromArrival,roster[target]!=null ? .18f : .055f);
+                if (!game.WidePass) GuideCatch(game.SecondsFromArrival,roster[target]!=null ? .18f : .055f);
                 Vector3 travel = World(game.Ball-game.QB,game.Height-2);
                 if (travel.sqrMagnitude > .00001f)
                     ball.rotation = Quaternion.LookRotation(travel)*Quaternion.Euler(0,0,(float)game.Time*920);

@@ -80,6 +80,7 @@ namespace Quarterback
             m.Wind=m.Conditions==Weather.Wind ? rng.Next(2)*2-1 : 0;
             m.Stopped=true;
             previousClock=m.Remaining;
+            opening=true;
             feature=m.Career==null ? "KICKOFF" : League.Round(m.Week);
             waiting=null;
             celebration=0;
@@ -106,6 +107,7 @@ namespace Quarterback
             if(feature=="HALFTIME") { game.SecondHalf(); }
             Say(feature);
             OpenSheet(Sheet.Broadcast);
+            if(feature!="TWO-MINUTE WARNING") StartScene(Interlude.Break,game.Drive.Spot);
         }
 
         void Broadcast()
@@ -120,13 +122,13 @@ namespace Quarterback
             TextAt(CellAt(0,1,307,52),m.Started ?
                 $"{m.Completions}/{m.Attempts}    {m.Yards:0} yards    {m.Touchdowns} TD    {m.Picks} INT    {m.Sacks} sacks" :
                 $"Protection {m.Home.Protection}     /     Rush {m.Away.Rush}     /     Favors Cover {m.Preferred}",19,Muted);
-            Key(CellAt(1,3,410,66),m.Started ? "RESUME" : "TAKE THE FIELD",CloseSheet,true);
+            Key(CellAt(1,3,410,66),m.Started ? "RESUME" : "TAKE THE FIELD",ResumeBroadcast,true);
         }
 
         void LateUpdate()
         {
             var m=game.Match;
-            bool active=sheet==Sheet.Closed && OnField;
+            bool active=!InScene && sheet==Sheet.Closed && OnField;
             field.Hands(view,game,kit,active);
             Shader.SetGlobalFloat("_NightGame",m?.Night==true ? 1 : 0);
             Shader.SetGlobalFloat("_Cloud",m?.Conditions==Weather.Rain || m?.Conditions==Weather.Snow ? 1 : 0);
@@ -147,7 +149,7 @@ namespace Quarterback
             }
             if((prior==Phase.Live || prior==Phase.Run || prior==Phase.Flight) && !OnField)
             {
-                bool td=game.Drive.Last==Outcome.Touchdown;
+                bool td=game.PlayOutcome==Outcome.Touchdown;
                 if(td) celebration=Time.unscaledTime+2;
                 if(audioOn) effects.PlayOneShot(td ? cheer : whistle,.8f);
                 Say(td ? "Touchdown!" : game.Drive.Last.ToString());

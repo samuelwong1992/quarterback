@@ -4,6 +4,21 @@ namespace Quarterback
 {
     sealed partial class Field
     {
+        static int RushSlot(int lane) => lane==2 ? 12 : 17+(lane<2 ? lane : lane-1);
+
+        void PursueQuarterback(int slot,Vector3 position,Vector3 qb,float time)
+        {
+            var root=players[slot];
+            root.SetPositionAndRotation(position,Quaternion.LookRotation(qb-position));
+            Vector3 velocity=root.forward*6.5f;
+            if (roster[slot]!=null)
+            {
+                roster[slot].Seek(velocity,time*2.5f,time,0);
+                roster[slot].FinishPose();
+            }
+            else PosePlayer(slot,time*16,velocity,0,true,false,0,Vector3.zero);
+        }
+
         // The camera occupies the QB slot. Both formations share the center pair.
         void ShowCenter(Game game)
         {
@@ -15,34 +30,40 @@ namespace Quarterback
                 for (int lane=0; lane<5; lane++)
                 {
                     int o = lane == 2 ? 5 : 13+(lane < 2 ? lane : lane-1);
-                    int d = lane == 2 ? 12 : o+4;
-                    Vector3 line = Vector3.forward*game.Drive.Spot;
+                    int d = RushSlot(lane);
+                    Vector3 line = Vector3.forward*game.Line;
                     Vector3 guard = line+World(game.Rush.At(lane,false,time));
                     Vector3 rusher = line+World(game.Rush.At(lane,true,time));
                     players[o].SetPositionAndRotation(guard,Quaternion.LookRotation(rusher-guard));
                     Block(o,false,time,rusher,lane-2,rush:game.Rush);
                     if (rusher.z < guard.z)
-                    {
-                        players[d].SetPositionAndRotation(rusher,Quaternion.LookRotation(World(game.QB)-rusher));
-                        Vector3 velocity = players[d].forward*6.5f;
-                        if (roster[d] != null)
-                        {
-                            roster[d].Seek(velocity,time*2.5f,time,0);
-                            roster[d].FinishPose();
-                        }
-                        else PosePlayer(d,time*16,velocity,0,true,false,0,Vector3.zero);
-                    }
+                        PursueQuarterback(d,rusher,World(game.QB),time);
                     else
                     {
                         players[d].SetPositionAndRotation(rusher,Quaternion.LookRotation(guard-rusher));
                         Block(d,true,time,guard,lane-2,rush:game.Rush);
                     }
                 }
+                LineContact(game,time);
                 return;
             }
-            Vector3 qb = Vector3.forward*(game.Drive.Spot-6);
+            time=Mathf.Min(time,(float)game.Throw.Release);
+            Vector3 qb = Vector3.forward*(game.Line-6);
             Vector3 a = qb+World(Pocket.At(false,time));
             Vector3 b = qb+World(Pocket.At(true,time));
+            // In seven-on-seven the lone rusher slips outside the center
+            // during the final second of the fixed sack clock.
+            float escape=Ease((float)Gesture.Clock-1.18f,(float)Gesture.Clock-.82f,time);
+            if (escape>0)
+            {
+                Vector3 edge=a+Vector3.right*1.12f;
+                float close=Mathf.Clamp01(1+(time-(float)Gesture.Clock)/.82f);
+                b=Vector3.Lerp(Vector3.Lerp(b,edge,escape),qb+Vector3.forward*.8f,close);
+                players[5].SetPositionAndRotation(a,Quaternion.LookRotation(b-a));
+                Block(5,false,time,b,0);
+                PursueQuarterback(12,b,qb,time);
+                return;
+            }
             players[5].SetPositionAndRotation(a,Quaternion.LookRotation(b-a));
             players[12].SetPositionAndRotation(b,Quaternion.LookRotation(a-b));
             Block(5,false,time,b,0);
@@ -78,6 +99,7 @@ namespace Quarterback
                 return;
             }
             Rig r = rigs[i];
+            r.hips.localRotation = Quaternion.identity;
             Transform root = players[i];
             float start = Mathf.SmoothStep(0,1,time/.28f);
             float contact = start*Mathf.Clamp01((1.63f-Vector3.Distance(root.position,opponent))/.45f);

@@ -32,11 +32,16 @@ namespace Quarterback
         public V Ball { get; private set; }
         public float Height { get; private set; }
         public double Time { get; private set; }
+        public int Tackler { get; private set; } = -1;
+        public Outcome? PlayOutcome { get; private set; }
         public int ContestDefender { get; private set; } = -1;
         public Pass Kind { get; private set; }
         readonly Random random, physics;
         readonly Movement[] runners = new Movement[5];
         V landing, origin;
+        public bool WidePass { get; private set; }
+        bool Misses(V target) => Match!=null && (Math.Abs(landing.X)>=Side || landing.Y>109 ||
+            V.Distance(landing,target)>1.05f);
         double simulated, arrival;
         public float SecondsFromArrival => (float)(Time - arrival);
         float arc;
@@ -190,7 +195,11 @@ namespace Quarterback
             QB = Ball = new V(0, spot - 3);
             Rush = Eleven ? new PassRush(physics,Match?.Home?.Protection ?? 82,Match?.Away.Rush ?? 82) : null;
             Height = 2;
+            ResetMotion();
             ContestDefender = -1;
+            PlayOutcome = null;
+            WidePass = false;
+            Tackler = -1;
             Throw = new Gesture(Rush?.Contact ?? Gesture.Clock,Match?.Career?.Windup ?? Gesture.Windup);
             for (int i = 0; i < closest.Length; i++) closest[i] = float.PositiveInfinity;
             simulated = Time = 0;
@@ -227,6 +236,10 @@ namespace Quarterback
 
         void Finish(Outcome outcome, float spot = 0,bool atBreak=false)
         {
+            // Preserve the on-field result even when conversion scoring restores another drive.
+            PlayOutcome = outcome == Outcome.Tackle || outcome == Outcome.Sideline
+                ? spot >= 100 ? Outcome.Touchdown : spot <= 0 ? Outcome.Safety : outcome
+                : outcome;
             if (Match?.Conversion==true)
             {
                 bool good=(outcome==Outcome.Tackle || outcome==Outcome.Sideline) && spot>=100;
@@ -246,7 +259,11 @@ namespace Quarterback
                 for (int i=0;i<5;i++) attention[i]=attention[i]*.8f+(i==Throw?.Target && outcome!=Outcome.Sack && outcome!=Outcome.Kneel && outcome!=Outcome.Spike ? 1 : 0);
                 if (outcome==Outcome.Sack) Match.Lost+=Math.Min(6,Drive.Spot);
             }
+            int down=Drive.Down;
             Drive.Resolve(outcome, spot, landing.Y,Match!=null);
+            Converted=!Drive.Over && Drive.Down==1 && (outcome==Outcome.Tackle || outcome==Outcome.Sideline);
+            StoppedOnDowns=down==4 && Drive.Over && Drive.Last!=Outcome.Interception &&
+                Drive.Last!=Outcome.Touchdown && Drive.Last!=Outcome.Safety;
             Match?.AfterPlay(Drive.Last,atBreak);
             if (Match?.GoTwo==true && Drive.Last==Outcome.Touchdown)
             {
@@ -293,7 +310,8 @@ namespace Quarterback
                 if (V.Distance(origin, point) > speed * mid) lo = mid;
                 else hi = mid;
             }
-            landing = route.At((float)simulated + hi);
+            V intended = route.At((float)simulated + hi);
+            landing = intended;
             arrival = simulated + hi;
             arc = Math.Min(1, hi) * (Kind == Pass.Bullet ? .65f : Kind == Pass.Touch ? 3 : 7);
             if (qb!=null)
@@ -309,6 +327,9 @@ namespace Quarterback
                 landing+=offset*(spread*(float)physics.NextDouble());
             }
             if (Match?.Conditions==Weather.Wind) landing.X+=Match.Wind*hi*hi*.14f;
+            WidePass=Misses(intended);
+            route.Sample((float)arrival,out V speedAtCatch);
+            Reception=CatchFor(landing,landing-intended,speedAtCatch,landing.Y-Line,Kind,false);
             State = Phase.Flight;
         }
 
@@ -332,6 +353,7 @@ namespace Quarterback
         void Flight()
         {
             float t = (float)((simulated - Throw.Release) / (arrival - Throw.Release));
+            ReadArrival();
             Ball = V.Lerp(origin, landing, t);
             Height = 2 - .55f * t + 4 * arc * t * (1 - t);
             for (int i = 0; i < closest.Length; i++)
@@ -345,12 +367,18 @@ namespace Quarterback
                 }
                 if (closest[i] > 1.05f || closest[i] < 0) continue;
                 Outcome? hit = Contest(closest[i], reachHeight[i], random.NextDouble());
+                if (hit==Outcome.Batted && closest[i]<.62f && reachHeight[i]<2.45f)
+                    MissedPick[i]=Time;
                 closest[i] = -1;
-                if (hit.HasValue) { ContestDefender = i; Finish(hit.Value); return; }
+                if (hit.HasValue)
+                {
+                    ContestDefender = i;
+                    Finish(hit.Value);
+                    return;
+                }
             }
             if (simulated < arrival) return;
-            if (Match!=null && (Math.Abs(landing.X)>=Side || landing.Y>109 ||
-                V.Distance(landing,Receivers[Throw.Target])>1.05f))
+            if (Misses(Receivers[Throw.Target]))
             {
                 Finish(Outcome.OffTarget);
                 return;
@@ -391,8 +419,20 @@ namespace Quarterback
             if (velocity.LengthSquared() > .001f) Facing[Throw.Target] = V.Normalize(velocity);
             if (Math.Abs(Ball.X) >= Side) { Finish(Outcome.Sideline, Ball.Y); return; }
             if (Ball.Y <= 0 || Ball.Y >= 100) { Finish(Outcome.Tackle, Ball.Y); return; }
-            foreach (V defender in Defense.Players)
-                if (V.Distance(Ball, defender) <= 1.25f) { Finish(Outcome.Tackle, Ball.Y); return; }
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < Defense.Players.Length; i++)
+            {
+                float distance = V.Distance(Ball, Defense.Players[i]);
+                if (pursuitGap[i]<1.92f && distance>pursuitGap[i] && distance>1.25f &&
+                    Time-MissedTackle[i]>.85) MissedTackle[i]=Time;
+                pursuitGap[i]=distance;
+                if (distance <= 1.25f && distance < nearest)
+                {
+                    Tackler = i;
+                    nearest = distance;
+                }
+            }
+            if (Tackler >= 0) Finish(Outcome.Tackle, Ball.Y);
         }
 
         public void Advance(double seconds) => AdvanceUntil(Time + seconds);

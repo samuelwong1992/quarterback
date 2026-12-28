@@ -48,6 +48,12 @@ namespace Quarterback
             var weak = new PassRush(new Random(10),66,99);
             var strong = new PassRush(new Random(10),99,66);
             Check(strong.Contact > weak.Contact,"protection changes sack time");
+            foreach (Protection plan in Enum.GetValues(typeof(Protection)))
+            {
+                weak.Set(plan);
+                Check(Vector2.Distance(weak.At(weak.FirstLane,true,weak.Contact),new Vector2(0,-5.2f))<.001f,
+                    "first rusher reaches quarterback under "+plan);
+            }
             game.Continue();
             game.Select(30);
             game.Snap();
@@ -55,6 +61,24 @@ namespace Quarterback
             game.Throw.Press(0,1,game.Time,true);
             game.Advance(.4);
             Check(game.State == Phase.Flight,"throw beats sack");
+
+            var wide=new Game(12);
+            wide.ChooseTeams();
+            wide.StartMatch(Team.All[0],Team.All[1]);
+            wide.Match.Conditions=Weather.Wind;
+            wide.Match.Wind=24;
+            wide.Select(1,Coverage.Three);
+            wide.Snap();
+            wide.Advance(2);
+            wide.Throw.Press(0,1,wide.Time,true);
+            wide.Throw.Lift(1);
+            wide.AdvanceTo(wide.Throw.Release);
+            Check(wide.WidePass,"wind carries throw beyond catch guidance");
+            wide.Advance(10);
+            Check(wide.PlayOutcome==Outcome.OffTarget,"untouched wide pass");
+            wide.Continue();
+            wide.Select(1);
+            Check(!wide.WidePass && wide.PlayOutcome==null,"clear previous miss");
 
             for (int style=0; style<Career.Styles.Length; style++)
             {
@@ -887,10 +911,24 @@ namespace Quarterback
                 for (int k = 0; k < 3; k++)
                 {
                     Game game = Replay(p,c,r,k,0);
+                    Check(game.PlayOutcome == game.Drive.Last, "on-field outcome");
+                    Check(game.Drive.Last == Outcome.Tackle
+                        ? game.Tackler >= 0 && Vector2.Distance(game.Ball, game.Defense.Players[game.Tackler]) <= 1.25f
+                        : game.Tackler == -1, "tackle contact");
+                    bool contested = game.Drive.Last == Outcome.Interception || game.Drive.Last == Outcome.Batted;
+                    Check(contested
+                        ? game.ContestDefender >= 0 &&
+                          game.ContestDefender < game.Defense.Players.Length
+                        : game.ContestDefender == -1, "defensive animation selection");
                     foreach (int fps in rates)
                     {
                         Game replay = Replay(p,c,r,k,fps);
-                        Check(replay.Drive.Last == game.Drive.Last && replay.Drive.Down == game.Drive.Down &&
+                        Check(replay.Reception==game.Reception && replay.Challenger==game.Challenger &&
+                            replay.Converted==game.Converted && replay.StoppedOnDowns==game.StoppedOnDowns &&
+                            replay.MissedPick.SequenceEqual(game.MissedPick) && replay.MissedTackle.SequenceEqual(game.MissedTackle),
+                            "frame-dependent motion cues");
+                        Check(replay.ContestDefender == game.ContestDefender && replay.PlayOutcome == game.PlayOutcome && replay.Tackler == game.Tackler &&
+                              replay.Drive.Last == game.Drive.Last && replay.Drive.Down == game.Drive.Down &&
                               replay.Drive.Spot == game.Drive.Spot && replay.Time == game.Time,
                             $"frame-dependent result for play {p} shell {c} receiver {r} pass {k} fps {fps}");
                     }
@@ -898,6 +936,33 @@ namespace Quarterback
                 }
             }
             return string.Join(", ", counts);
+        }
+
+        static void MotionCues()
+        {
+            Vector2 fast=Vector2.UnitY*7;
+            CatchMove Move(float x, Vector2 offset,Vector2 velocity,bool cover=false,Pass type=Pass.Touch) =>
+                Game.CatchFor(new Vector2(x,38),offset,velocity,18,type,cover);
+            Check(Move(0,Vector2.Zero,fast)==CatchMove.Shoulder,"deep shoulder");
+            Check(Move(0,-Vector2.UnitY*.4f,fast)==CatchMove.Turn,"back shoulder");
+            Check(Move(0,Vector2.Zero,fast,true)==CatchMove.Duel,"jump ball");
+            Check(Move(0,Vector2.Zero,Vector2.UnitX*7,false,Pass.Bullet)==CatchMove.Dive,"diving cross");
+            Check(Move(-26,Vector2.Zero,fast,true)==CatchMove.Toes,"boundary priority");
+            Check(Move(0,Vector2.Zero,Vector2.Zero)==CatchMove.Normal,"ordinary catch");
+
+            var game=new Game(456);
+            game.Start();
+            for(int down=1;down<=4;down++)
+            {
+                game.Select(1);
+                Check(!game.StoppedOnDowns && !game.Converted && game.Challenger<0 &&
+                    game.MissedTackle.All(double.IsNegativeInfinity) && game.MissedPick.All(double.IsNegativeInfinity),
+                    "clear prior animation cues");
+                game.Snap();
+                game.Advance(6);
+                Check(game.StoppedOnDowns==(down==4),"fourth down defensive celebration");
+                game.Continue();
+            }
         }
 
         static void Experience()
@@ -918,7 +983,10 @@ namespace Quarterback
             g.Pump();
             g.Throw.Press(1,1,0,true);
             Check(g.Faking && g.Throw.Target<0,"fake locks arm");
-            g.Advance(.6);
+            g.Advance(.18);
+            Check(g.Defense.Backs.Any(b=>b.BitOnFake),"zone defender bites on fake");
+            g.Advance(.42);
+            Check(!g.Defense.Backs.Any(b=>b.BitOnFake),"defenders recover after fake");
             g.Throw.Press(1,1,g.Time,true);
             g.Advance(25);
             Vector2[] Look(float gaze)
@@ -950,6 +1018,7 @@ namespace Quarterback
             for(int i=0;i<3;i++) {g.ClockPlay(true); g.Continue();}
             g.Punt();
             Check(g.BetweenDrives && m.Punted && m.Watching,"punt possession");
+            Check(m.PuntEnd>=Math.Min(109,(int)g.Drive.Spot+34) && m.PuntEnd<=Math.Min(109,(int)g.Drive.Spot+53),"punt follows simulated kick");
             g=new Game(4);
             g.ChooseTeams(); g.StartMatch(Team.All[21],Team.All[3]);
             g.Match.GoTwo=true;
@@ -966,6 +1035,7 @@ namespace Quarterback
         public static void Run()
         {
             Rules();
+            MotionCues();
             Experience();
             LinePlay();
             Matches();

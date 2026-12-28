@@ -507,7 +507,7 @@ namespace Quarterback
 
         void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint || scale <= 0) return;
+            if (Event.current.type != EventType.Repaint || scale <= 0 || ShowingFinish || InScene) return;
             if (font == null)
             {
                 font = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };

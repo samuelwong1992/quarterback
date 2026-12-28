@@ -44,6 +44,7 @@ namespace Quarterback
                     Key(CellAt(i%3,3,164+i/3*74,63),h.ToString().ToUpperInvariant(),()=>{
                         game.Change(routeNumber,h);
                         field.Align(game);
+                        field.Signal(routeNumber);
                         CloseSheet();
                     },game.Assignment(routeNumber)==h);
                 }
@@ -61,7 +62,7 @@ namespace Quarterback
                     Key(CellAt(i%3,3,140+i/3*65,56),plan.ToString(),()=>game.Adjust(plan),plan==game.Blocking);
                 }
                 TextAt(CellAt(0,1,346,48),"Tap a numbered receiver before the snap to change their route.",17,Muted);
-                Key(CellAt(1,3,425,59),"SET",CloseSheet,true);
+                Key(CellAt(1,3,425,59),"SET",()=>{field.Signal(5); CloseSheet();},true);
                 return;
             }
             var m=game.Match;
@@ -72,15 +73,15 @@ namespace Quarterback
                 TextAt(CellAt(0,1,200,60),"Two-point try. One play from the two.",20,Accent);
                 return;
             }
-            Key(CellAt(0,2,133,60),$"Timeout  •  {m.Timeouts} left"+(m.Stopped ? "   (stopped)" : ""),()=>{m.Timeout(); CloseSheet();});
+            Key(CellAt(0,2,133,60),$"Timeout  •  {m.Timeouts} left"+(m.Stopped ? "   (stopped)" : ""),()=>ManagementPlay(Interlude.Break));
             Key(CellAt(1,2,133,60),m.Hurry ? "HURRY UP" : "Normal tempo",()=>m.Hurry=!m.Hurry,m.Hurry);
-            Key(CellAt(0,2,218,60),"SPIKE",()=>{game.ClockPlay(true); CloseSheet();});
-            Key(CellAt(1,2,218,60),"KNEEL",()=>{game.ClockPlay(false); CloseSheet();});
+            Key(CellAt(0,2,218,60),"SPIKE",()=>ManagementPlay(Interlude.Spike));
+            Key(CellAt(1,2,218,60),"KNEEL",()=>ManagementPlay(Interlude.Kneel));
             Key(CellAt(0,1,303,54),m.GoTwo ? "After TD   /   Play for two" : "After TD   /   Automatic extra point",()=>m.GoTwo=!m.GoTwo,m.GoTwo);
             if(game.Drive.Down==4)
             {
-                Key(CellAt(0,2,393,65),"PUNT",()=>{game.Punt(); CloseSheet();});
-                if(game.CanKick) Key(CellAt(1,2,393,65),$"KICK   {117-game.Drive.Spot:0} yd   {m.KickOdds(game.Drive.Spot):P0}",()=>{game.Kick(); CloseSheet();},true);
+                Key(CellAt(0,2,393,65),"PUNT",()=>ManagementPlay(Interlude.Punt));
+                if(game.CanKick) Key(CellAt(1,2,393,65),$"KICK   {117-game.Drive.Spot:0} yd   {m.KickOdds(game.Drive.Spot):P0}",()=>ManagementPlay(Interlude.FieldGoal),true);
             }
             else TextAt(CellAt(0,1,392,50),"Punts and field goals become available on fourth down.",16,Muted);
         }
@@ -106,6 +107,7 @@ namespace Quarterback
         void StartCamera()
         {
             game.Tracking=true;
+            field.Formation();
             transform.position=Field.World(game.QB,QuarterbackEyeHeight);
             ResetView();
             field.Align(game);

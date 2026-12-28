@@ -12,18 +12,17 @@ namespace Quarterback
         bool reverseKit;
         int lastViewer = -1;
         string liveCatch;
-        int challenge = -1;
+        const float ContactTime=.21f, ContestDuration=.82f;
         float flightClock;
-        Vector3 previousPass;
-        int previousTarget = -1;
-        bool hadPass;
+        Vector3 previousPass, swatPoint;
+        bool finishStarted, deflected, finished;
+        public bool FinishPlaying => finishStarted && !finished;
         static float Ease(float a,float b,float value) => Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,value));
 
         void PrepareRoster(bool replay,bool fullLine=false)
         {
             liveCatch = null;
-            hadPass = false;
-            challenge = previousTarget = -1;
+            sack = finishStarted = deflected = finished = false;
             lastViewer = -1;
             var prefab = Resources.Load<GameObject>("Summit54");
             if (!prefab || !SummitMotion.Valid(prefab.GetComponent<Animator>())) return;
@@ -268,9 +267,31 @@ namespace Quarterback
                 if (d<2.9f) actor.Action("Swat",.5f-.12f*d,Ease(2.9f,.7f,d));
             }
             actor.FinishPose();
+            if (defender) ReactToFake(game,i);
             if (runner) catchPoint=actor.Grip;
             if (target && !runner) actor.TrackBall(pass,.55f*Ease(-.88f,-.36f,game.SecondsFromArrival));
             if (defender && game.State==Phase.Flight) actor.TrackBall(pass,.57f);
+        }
+
+        void ReactToFake(Game game,int slot)
+        {
+            if (!game.Faking || !game.Defense.Backs[slot-6].BitOnFake) return;
+            float t=1-(float)(game.FakeUntil-game.Time)/.48f;
+            float bite=Ease(0,.4f,t)*(1-Ease(.48f,1,t));
+            var root=players[slot];
+            Vector3 qb=World(game.QB,1.8f);
+            Vector3 hand=root.position+Vector3.up*1.77f+(qb-root.position).normalized*.45f;
+            if (roster[slot]!=null)
+            {
+                roster[slot].TrackBall(qb,.8f*bite);
+                roster[slot].Punch(true,hand,bite);
+            }
+            else
+            {
+                var r=rigs[slot];
+                r.chest.localRotation*=Quaternion.Euler(14*bite,0,0);
+                Reach(r.arm[1],r.forearm[1],r.chest.InverseTransformPoint(hand),1,bite);
+            }
         }
 
         void ReadPass(Game game)
@@ -285,37 +306,68 @@ namespace Quarterback
                 liveCatch=covered ? "Traffic" : game.Kind==Pass.Lob ? "HighCatch" :
                     game.Kind==Pass.Bullet && game.Velocities[target].Length()<3 ? "LowCatch" : "Catch";
             }
-            hadPass=true;
-            previousPass=World(game.Ball,game.Height);
-            previousTarget=target;
         }
 
-        // The simulation identifies the deciding defender. Resolve the visual
-        // follow-through on the result screen without extending the play clock.
-        public void FinishContest(Game game)
+        // Sample the contact pose even when a frame skips over the hit.
+        Vector3 ContestPose(int slot,bool pick,float elapsed)
         {
-            if (!hadPass || game.ContestDefender<0 || previousTarget!=game.Throw.Target) return;
-            int slot=game.ContestDefender+6;
+            float reach=Ease(0,ContactTime,elapsed);
+            float secure=Ease(ContactTime,ContestDuration,elapsed);
             var actor=roster[slot];
-            if (actor==null) return;
-            if (challenge!=slot)
+            if (actor!=null)
             {
-                challenge=slot;
-                flightClock=Time.unscaledTime;
+                float phase=elapsed<ContactTime ? Mathf.Lerp(.28f,.5f,elapsed/ContactTime)
+                    : Mathf.Lerp(.5f,1,(elapsed-ContactTime)/(ContestDuration-ContactTime));
+                actor.Seek(Vector3.zero,0,0,0);
+                actor.Action(pick ? "Pick" : "Swat",phase,Ease(0,.09f,elapsed));
+                actor.FinishPose();
+                return pick ? actor.Pocket : actor.Swipe;
             }
-            float t=Mathf.Clamp01((Time.unscaledTime-flightClock)/.46f);
-            bool pick=game.Drive.Last==Outcome.Interception;
-            actor.Seek(Vector3.zero,0,0,0);
-            actor.Action(pick ? "Pick" : "Swat",.28f+.72f*t,Ease(0,.18f,t));
-            actor.FinishPose();
-            ball.gameObject.SetActive(true);
-            Vector3 hit=pick ? actor.Pocket : actor.Swipe;
-            float away=Mathf.Max(0,t-.31f);
-            ball.position=Vector3.Lerp(previousPass,hit,Ease(0,.31f,t));
-            if (!pick)
+
+            // Procedural rig uses the same jump, contact and landing beats.
+            var rig=rigs[slot];
+            PosePlayer(slot,stride[slot]+slot,Vector3.zero,0,true,false,0,Vector3.zero);
+            float jump=reach*(1-Ease(ContactTime,.56f,elapsed));
+            rig.hips.localPosition+=Vector3.up*(.24f*jump);
+            rig.chest.localRotation=Quaternion.Euler(20-32*reach+24*secure,
+                (pick ? -32 : 38)*secure,0);
+            Vector3 hand=Vector3.Lerp(new Vector3(pick ? 0 : .31f,.84f,.4f),
+                pick ? new Vector3(-.16f,.28f,.23f) : new Vector3(-.28f,.24f,.36f),secure);
+            for (int k=pick ? 0 : 1;k<2;k++)
             {
-                ball.position+=actor.Root.right*(away*2.6f)-Vector3.up*(away*away*4);
-                ball.rotation=Quaternion.Euler(480*t,280*t,110*t);
+                float side=2*k-1;
+                Vector3 offset=pick ? Vector3.right*(side*.11f) : Vector3.zero;
+                Reach(rig.arm[k],rig.forearm[k],hand+offset,side,reach);
+            }
+            return rig.chest.TransformPoint(hand);
+        }
+
+        void AnimateContest(Game game,float elapsed)
+        {
+            int slot=game.ContestDefender+6;
+            bool pick=game.PlayOutcome==Outcome.Interception;
+            bool missed=!double.IsNegativeInfinity(game.MissedPick[game.ContestDefender]);
+            if (!pick && !deflected && elapsed>=ContactTime)
+            {
+                swatPoint=ContestPose(slot,missed,ContactTime);
+                deflected=true;
+            }
+            Vector3 hit=ContestPose(slot,pick || missed,Mathf.Min(elapsed,ContestDuration));
+            if(missed)
+            {
+                float open=Ease(ContactTime,.42f,elapsed);
+                for(int s=-1;s<=1;s+=2)
+                    HandTo(slot,s,players[slot].TransformPoint(s*.56f,1.62f,.39f),open);
+            }
+            ball.position=Vector3.Lerp(previousPass,hit,Ease(0,ContactTime,elapsed));
+            if (deflected)
+            {
+                float away=elapsed-ContactTime;
+                Vector3 p=swatPoint-players[slot].right*(away*3.8f)
+                    +Vector3.up*(away*(.45f-6.4f*away));
+                p.y=Mathf.Max(.13f,p.y);
+                ball.position=p;
+                ball.rotation=Quaternion.Euler(720*away,420*away,165*away);
             }
         }
     }
