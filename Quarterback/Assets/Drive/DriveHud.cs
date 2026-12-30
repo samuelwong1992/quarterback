@@ -434,11 +434,6 @@ namespace Quarterback
             Box(Mode,motion ? "MOTION" : "JOYSTICK",17,Panel,SensorReady ? Color.white : Muted);
             Box(Center,"RECENTER",17,Panel,Color.white);
             if (motion) return;
-            DrawDecisionStick();
-        }
-
-        void DrawDecisionStick()
-        {
             // Match the circular range of the thumb stick.
             Rounded(Pad,new Color(.03f,.1f,.18f,.68f),62);
             Vector2 p = Pad.center+stick*42;
