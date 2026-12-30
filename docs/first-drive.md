@@ -40,7 +40,7 @@ Zone defenders follow the quarterback’s gaze. Look off a safety, then turn bac
 
 ## Live It and settings
 
-- In **Live It**, tap **Your Turn** on a replay. Snap, read the defense and tap your receiver. The game projects your pass against the recorded tracks. An open completion earns 60 points, matching the original target earns 20 more and release timing can add 20.
+- In **Live It**, choose a game and a play, then tap **Play** to watch the recorded down. Switch between quarterback and receiver views, pause, scrub the timeline or change playback speed.
 - **Settings** includes credits and the **Game Day** controls for the QB’s gear, sound, announcer, vibration, weather and lighting. Wind affects flight, wet conditions increase drops and bad weather reduces kick odds. Dome games stay dry. Announcer speech uses the iOS system voice.
 
 ## Format and career
