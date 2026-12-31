@@ -218,6 +218,31 @@ namespace Quarterback
             field.Replay(clip,elapsed,viewer);
         }
 
+        void ReplayTargetMarker()
+        {
+            if (viewer == clip.target) return;
+
+            Vector3 helmet = field.ReplayHelmet(clip.target);
+            Vector3 screen = view.WorldToScreenPoint(helmet + Vector3.up*.35f);
+            Vector2 tip = GuiPoint(screen) - Vector2.up*4;
+            // GUI coordinates increase downward. Point toward the receiver when off screen.
+            Vector2 direction = Vector2.up;
+            if (screen.z < view.nearClipPlane)
+                tip = new Vector2(transform.InverseTransformPoint(helmet).x < 0 ? 0 : width,230);
+            if (tip.x < 12) direction = Vector2.left;
+            else if (tip.x > width-12) direction = Vector2.right;
+            else if (tip.y < 118) direction = Vector2.down;
+            tip.x = Mathf.Clamp(tip.x,12,width-12);
+            tip.y = Mathf.Clamp(tip.y,130,Timeline.y-12);
+
+            Vector2 basePoint = tip-direction*8;
+            Vector2 wing = new Vector2(-direction.y,direction.x)*9;
+            Segment(basePoint-wing,tip,Navy,7);
+            Segment(basePoint+wing,tip,Navy,7);
+            Segment(basePoint-wing,tip,Accent,4);
+            Segment(basePoint+wing,tip,Accent,4);
+        }
+
         void ReplayHud()
         {
             if (clip == null)
@@ -278,6 +303,7 @@ namespace Quarterback
                 return;
             }
             LookControls();
+            ReplayTargetMarker();
             Box(new Rect(148,8,width-296,52),clip.title,17,Navy,Color.white);
             for (int i=0; i<perspectives.Length; i++)
             {
