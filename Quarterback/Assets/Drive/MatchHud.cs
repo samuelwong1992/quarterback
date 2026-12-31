@@ -95,8 +95,8 @@ namespace Quarterback
 
         void BeginMatch()
         {
-            picker.Cancel();
-            picker.Scroll(-picker.Offset);
+            matchPicker.Cancel();
+            matchPicker.Scroll(-matchPicker.Offset);
             if (inCareer) game.Eleven=career.Eleven;
             game.StartMatch(Team.All[homeIndex],Team.All[awayIndex],inCareer ? career : null);
             field.SetUniforms(game.Match);

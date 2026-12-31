@@ -22,7 +22,7 @@ The game takes strong inspiration from Madden's football and pre-snap play prese
 
 The roster in `Core/Teams.cs` gives each of the 32 parody teams five all-time receivers or tight ends and five defensive backs. The QB, center, sixth coverage player and defender over the center complete the seven-on-seven formations. Team selection changes names, uniforms, speed, acceleration, agility and line strength.
 
-A touchdown scores six with a default automatic extra point or a playable two-point attempt. Fourth down offers a punt or a field goal from the opponent’s 45 or closer. See [game management](first-drive.md#play-game). Opponent possessions advance play by play over four to eight seconds of playback. Each play consumes game time and the opponent needs enough time to finish a play. A user snap in progress at zero finishes before the final score. Equal scores stand as a tie.
+A touchdown scores six with a default automatic extra point or a playable two-point attempt. A field goal can be attempted on any down from any field position. Punts are available on fourth down. See [game management](first-drive.md#play-game). Opponent possessions advance play by play over four to eight seconds of playback. Each play consumes game time and the opponent needs enough time to finish a play. A user snap in progress at zero finishes before the final score. Equal scores stand as a tie.
 
 [Career](career.md) lets you create a stationary pocket passer, select your club and play every scheduled game. Each 17-game regular season includes one bye. Seven teams per conference qualify. Postseason ties go to overtime. Only the player decides when to retire. Quitting an unfinished game leaves the fixture at kickoff.
 

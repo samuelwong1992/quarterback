@@ -63,7 +63,7 @@ namespace Quarterback
         public Match Match { get; private set; }
         Series scoringDrive;
         public bool CanKick => Match != null && !Match.Conversion && State==Phase.Playbook &&
-            Drive.Down==4 && Drive.Spot>=55;
+            Match.Remaining>0;
         public bool BetweenDrives => Match != null && State == Phase.Resolution &&
             (Drive.Over || Match.Kicked || Match.Punted || Match.SecondHalfKick);
 
@@ -127,6 +127,7 @@ namespace Quarterback
         public void Kick()
         {
             if (!CanKick) return;
+            Match.Started=true;
             Match.Missed=random.NextDouble()>=Match.KickOdds(Drive.Spot);
             Match.EndDrive(Drive,true,random);
             State = Phase.Resolution;

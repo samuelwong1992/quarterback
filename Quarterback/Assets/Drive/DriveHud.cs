@@ -311,22 +311,22 @@ namespace Quarterback
             }
             else
             {
-                Label(new Rect(125,4,190,44),MatchScore(),16,Color.white);
-                Box(ToolsButton,game.Match.Conversion ? "2 PT TRY" : game.CanKick ? "KICK / PLAN" : "CLOCK / PLAN",14,Accent,Navy);
-                Label(new Rect(width-250,4,248,44),Situation(),16,Accent);
+                FitTitle(new Rect(126,4,AfterTouchdown.x-126,44),MatchScore(),19,Color.white);
+                FitTitle(new Rect(AfterTouchdown.xMax,4,width-AfterTouchdown.xMax-12,44),Situation(),19,Accent);
+                MatchControls();
             }
             for (int i = 0; i < PlayPicker.Columns; i++)
             {
                 Rect column = Card(i);
-                Label(new Rect(column.x,46,column.width,29),Reads[i],16,ReadColors[i]);
-                Fill(new Rect(column.x,76,column.width,3),ReadColors[i]);
+                Label(new Rect(column.x,picker.Top-36,column.width,29),Reads[i],16,ReadColors[i]);
+                Fill(new Rect(column.x,picker.Top-6,column.width,3),ReadColors[i]);
             }
 
-            GUI.BeginGroup(new Rect(0,PlayPicker.Top,width,PlayPicker.Height));
+            GUI.BeginGroup(new Rect(0,picker.Top,width,picker.Height));
             for (int slot = 0; slot < PlayPicker.Count; slot++)
             {
                 Rect r = Card(slot);
-                if (r.yMax <= 0 || r.y >= PlayPicker.Height) continue;
+                if (r.yMax <= 0 || r.y >= picker.Height) continue;
                 int play = PlayPicker.PlayAt(slot);
                 Fill(r,Panel);
                 Rect field = new Rect(r.x+5,r.y+37,r.width-10,r.height-42);

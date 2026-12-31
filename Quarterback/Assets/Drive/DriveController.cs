@@ -67,7 +67,9 @@ namespace Quarterback
         Vector2 stick;
         const float HorizontalGain = 1.06f;
         float yaw, pitch, lastSensorYaw;
-        readonly VerticalScroll picker = PlayPicker.CreateScroll();
+        readonly VerticalScroll quickPicker = PlayPicker.CreateScroll();
+        readonly VerticalScroll matchPicker = PlayPicker.CreateScroll(true);
+        VerticalScroll picker => game.Match == null ? quickPicker : matchPicker;
 
         const string PadSideKey = "RightPad";
         Rect HomeButton => new Rect(12,5,112,44);
@@ -431,7 +433,7 @@ namespace Quarterback
             if (shown == Phase.Playbook && game.State == shown)
             {
                 if (!picker.Pointer(id,p.x,p.y,timestamp,down,up,canceled)) return;
-                p.y -= PlayPicker.Top;
+                p.y -= picker.Top;
                 for (int slot = 0; slot < PlayPicker.Count; slot++)
                 {
                     if (!Card(slot).Contains(p)) continue;
