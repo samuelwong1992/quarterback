@@ -421,6 +421,8 @@ namespace Quarterback
                 }
         }
 
+        public Vector3 ReplayHelmet(int player) => Helmet(ReplaySlot(player)).position;
+
         public void Replay(ReplayClip clip, float time, int viewer)
         {
             if (clip != strideClip || lastViewer!=viewer)
