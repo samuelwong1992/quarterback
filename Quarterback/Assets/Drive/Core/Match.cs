@@ -48,9 +48,10 @@ namespace Quarterback
         public double KickOdds(float spot,bool away=false) => Math.Clamp(.97-Math.Pow((100-spot)/50,3)*.8-
             (Conditions==Weather.Wind ? .13 : Conditions==Weather.Rain || Conditions==Weather.Snow ? .06 : 0)
             +((away ? Away : Home).Protection-82)*.002,.08,.99);
+        public bool CanTimeout => Timeouts>0 && !Stopped && !Watching && !Conversion && !Finalized;
         public void Timeout()
         {
-            if (Timeouts<=0 || Stopped || Watching || Conversion || Finalized) return;
+            if (!CanTimeout) return;
             Timeouts--;
             Stopped=true;
         }

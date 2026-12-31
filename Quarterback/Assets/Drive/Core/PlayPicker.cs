@@ -26,7 +26,12 @@ namespace Quarterback
         public static int Count => order.Length;
         public static int PlayAt(int slot) => order[slot];
         public static float MaxScroll => Count/Columns*RowHeight-Height;
-        public static VerticalScroll CreateScroll() => new VerticalScroll(Top, Height, MaxScroll);
+        public const float ControlsHeight = 58;
+        public static VerticalScroll CreateScroll(bool match = false)
+        {
+            float inset = match ? ControlsHeight : 0;
+            return new VerticalScroll(Top+inset, Height-inset, MaxScroll+inset);
+        }
 
         // Use the deepest designed cut or finish. Long straight runs continue past the arrow.
         public static float Depth(Route[] routes, float spot)

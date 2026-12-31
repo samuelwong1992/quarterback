@@ -7,7 +7,13 @@ namespace Quarterback
         enum Sheet { Closed, Routes, Plan, Broadcast, Settings, Credits, Scout, Press, Museum, Offers }
         Sheet sheet;
         int routeNumber;
-        Rect ToolsButton => new Rect(318,4,120,44);
+        Rect AfterTouchdown => new Rect(126+(width-286)/2,5,148,44);
+        enum Call { Timeout, Hurry, Spike, Kneel, Punt, FieldGoal }
+        Rect CallButton(Call call)
+        {
+            float step = (width-18)/6;
+            return new Rect(12+(int)call*step,54,step-6,PlayPicker.ControlsHeight-10);
+        }
         Rect ProtectButton => new Rect(width-166,163,156,46);
         Rect PumpButton => new Rect(Mid-60,355,120,56);
 
@@ -65,35 +71,55 @@ namespace Quarterback
                 Key(CellAt(1,3,425,59),"SET",()=>{field.Signal(5); CloseSheet();},true);
                 return;
             }
-            var m=game.Match;
-            TitleBar("GAME MANAGEMENT",CloseSheet);
-            TextAt(CellAt(0,1,63,44),MatchScore()+"    /    "+Situation(),20,Ice);
-            if(m.Conversion)
+        }
+
+        void MatchControls()
+        {
+            var m = game.Match;
+            if (m.Conversion)
             {
-                TextAt(CellAt(0,1,200,60),"Two-point try. One play from the two.",20,Accent);
+                Label(AfterTouchdown,"2 PT TRY",17,Accent);
+                Label(new Rect(12,54,width-24,PlayPicker.ControlsHeight-10),"Choose a play from the two-yard line",18,Ice);
                 return;
             }
-            Key(CellAt(0,2,133,60),$"Timeout  •  {m.Timeouts} left"+(m.Stopped ? "   (stopped)" : ""),()=>ManagementPlay(Interlude.Break));
-            Key(CellAt(1,2,133,60),m.Hurry ? "HURRY UP" : "Normal tempo",()=>m.Hurry=!m.Hurry,m.Hurry);
-            Key(CellAt(0,2,218,60),"SPIKE",()=>ManagementPlay(Interlude.Spike));
-            Key(CellAt(1,2,218,60),"KNEEL",()=>ManagementPlay(Interlude.Kneel));
-            Key(CellAt(0,1,303,54),m.GoTwo ? "After TD   /   Play for two" : "After TD   /   Automatic extra point",()=>m.GoTwo=!m.GoTwo,m.GoTwo);
-            if(game.Drive.Down==4)
+            Fill(AfterTouchdown,m.GoTwo ? Ice : Panel);
+            FitTitle(AfterTouchdown,m.GoTwo ? "AFTER TD  /  GO FOR 2" : "AFTER TD  /  AUTO XP",17,m.GoTwo ? Navy : Color.white);
+
+            void Control(Call call, string title, Color background, Color ink, string detail = null)
             {
-                Key(CellAt(0,2,393,65),"PUNT",()=>ManagementPlay(Interlude.Punt));
-                if(game.CanKick) Key(CellAt(1,2,393,65),$"KICK   {117-game.Drive.Spot:0} yd   {m.KickOdds(game.Drive.Spot):P0}",()=>ManagementPlay(Interlude.FieldGoal),true);
+                var r = CallButton(call);
+                Rounded(r,background,7);
+                if (detail == null) FitTitle(r,title,20,ink);
+                else
+                {
+                    FitTitle(new Rect(r.x,r.y+1,r.width,25),title,19,ink);
+                    FitTitle(new Rect(r.x,r.y+25,r.width,21),detail,15,ink);
+                }
             }
-            else TextAt(CellAt(0,1,392,50),"Punts and field goals become available on fourth down.",16,Muted);
+
+            Control(Call.Timeout,$"TIMEOUT  ({m.Timeouts})",m.CanTimeout ? Accent : Panel,m.CanTimeout ? Navy : Muted,
+                m.Stopped ? "CLOCK STOPPED" : m.CanTimeout ? "STOP CLOCK" : "NONE LEFT");
+            Control(Call.Hurry,"HURRY UP",m.Hurry ? Ice : Panel,m.Hurry ? Navy : Color.white,m.Hurry ? "ON" : "OFF");
+            Control(Call.Spike,"SPIKE",Panel,Color.white);
+            Control(Call.Kneel,"KNEEL",Panel,Color.white);
+            Control(Call.Punt,"PUNT",Panel,game.CanPunt ? Color.white : Muted,game.CanPunt ? null : "4TH DOWN ONLY");
+            Control(Call.FieldGoal,"FIELD GOAL",Accent,Navy,$"{117-game.Drive.Spot:0} YD  /  {m.KickOdds(game.Drive.Spot):P0}");
         }
 
         bool ToolPress(Phase shown,Vector2 p)
         {
-            if(shown==Phase.Playbook)
+            if (shown==Phase.Playbook && game.Match!=null && !game.Match.Conversion)
             {
-                if(game.Match!=null && ToolsButton.Contains(p))
-                {
-                    OpenSheet(Sheet.Plan); return true;
-                }
+                var m = game.Match;
+                if (AfterTouchdown.Contains(p)) m.GoTwo = !m.GoTwo;
+                else if (CallButton(Call.Timeout).Contains(p) && m.CanTimeout) ManagementPlay(Interlude.Break);
+                else if (CallButton(Call.Hurry).Contains(p)) m.Hurry = !m.Hurry;
+                else if (CallButton(Call.Spike).Contains(p)) ManagementPlay(Interlude.Spike);
+                else if (CallButton(Call.Kneel).Contains(p)) ManagementPlay(Interlude.Kneel);
+                else if (CallButton(Call.Punt).Contains(p) && game.CanPunt) ManagementPlay(Interlude.Punt);
+                else if (CallButton(Call.FieldGoal).Contains(p) && game.CanKick) ManagementPlay(Interlude.FieldGoal);
+                else return false;
+                return true;
             }
             if(shown==Phase.Ready)
             {

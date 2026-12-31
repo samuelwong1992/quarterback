@@ -192,6 +192,16 @@ namespace Quarterback
 
         static void Matches()
         {
+            var late = new Game(42);
+            late.ChooseTeams();
+            late.StartMatch(Team.All[0],Team.All[1]);
+            late.Drive.Resolve(Outcome.Tackle,80);
+            late.Drive.Resolve(Outcome.Drop);
+            late.TickMatch(Match.Duration-5);
+            Check(late.Drive.Down==2 && late.Match.Remaining==5 && late.CanKick,"second down with five seconds left");
+            late.Kick();
+            Check(late.Match.Kicked && late.BetweenDrives && !late.CanKick,"second down kick ends drive");
+
             var codes = new System.Collections.Generic.HashSet<string>();
             var players = new System.Collections.Generic.HashSet<string>();
             Check(Team.All.Length == 32,"league size");
@@ -214,10 +224,13 @@ namespace Quarterback
             game.ChooseTeams();
             game.StartMatch(home,away);
             Check(game.Match.Remaining == Match.Duration && game.Drive != quick,"new match");
-            game.Drive.Resolve(Outcome.Tackle,54.99f);
-            for (int i=0; i<3; i++) game.Drive.Resolve(Outcome.Drop);
+            Check(game.CanKick && !game.CanPunt,"first down outside former field goal range");
+            game.Punt();
+            Check(game.State == Phase.Playbook,"early punt rejected");
             game.Kick();
-            Check(!game.CanKick && game.Match.Score == 0 && game.State == Phase.Playbook,"outside range");
+            Check(game.Match.Kicked && game.BetweenDrives,"long field goal attempt");
+            game.TickMatch(8);
+            game.Continue();
             game.Home();
             Check(game.Drive == quick && game.Match == null,"restore quick drive");
 
@@ -226,10 +239,10 @@ namespace Quarterback
             game.Drive.Resolve(Outcome.Tackle,70);
             for (int i=0; i<3; i++)
             {
-                Check(!game.CanKick,"early down");
+                Check(game.CanKick && !game.CanPunt,"field goal on early down");
                 game.Drive.Resolve(Outcome.Drop);
             }
-            Check(game.CanKick,"inclusive kick range");
+            Check(game.CanKick && game.CanPunt,"fourth down kick options");
             game.TickMatch(Match.Duration-1);
             game.Kick();
             game.Kick();
@@ -850,6 +863,13 @@ namespace Quarterback
                     if (play == 10 || play == 7) Check(depth <= 10, "short read fills card");
                 }
             }
+            var matchPicker = PlayPicker.CreateScroll(true);
+            Check(matchPicker.Top+matchPicker.Height==540,"match picker fits screen");
+            matchPicker.Pointer(0,20,90,0,true,false,false);
+            Check(!matchPicker.Pointer(0,20,90,.1,false,true,false),"control row cannot select a play");
+            matchPicker.Scroll(5000);
+            Check(matchPicker.Offset+matchPicker.Height==PlayPicker.Count/PlayPicker.Columns*PlayPicker.RowHeight,
+                "match picker reaches last row");
             var picker = PlayPicker.CreateScroll();
             Check(!picker.Pointer(0,20,300,0,true,false,false), "wait for release");
             Check(picker.Pointer(0,22,302,.1,false,true,false), "tap selects");
@@ -1025,6 +1045,7 @@ namespace Quarterback
             g.Drive.Resolve(Outcome.Tackle,99);
             g.Select(1); g.Snap(); g.Throw.Press(0,1,0,true); g.TickMatch(Match.Duration); g.Advance(10);
             Check(g.Match.Conversion && g.Drive.Spot==98 && g.State==Phase.Playbook,"untimed conversion");
+            Check(!g.CanKick && !g.CanPunt,"no kicks on two-point try");
             g.Select(0); g.Snap(); g.Advance(6);
             Check(g.Match.Score==6 && g.State==Phase.Result && g.Match.Attempts==2,"missed try excluded");
         }

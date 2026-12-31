@@ -68,9 +68,10 @@ namespace Quarterback
             Defense.Influence(pull,Help,Faking);
         }
 
+        public bool CanPunt => CanKick && Drive.Down==4;
         public void Punt()
         {
-            if (Match==null || Match.Conversion || State!=Phase.Playbook || Drive.Down!=4) return;
+            if (!CanPunt) return;
             Match.Punted=true;
             Match.EndDrive(Drive,false,random);
             State=Phase.Resolution;

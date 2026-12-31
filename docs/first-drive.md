@@ -21,7 +21,7 @@
 
 1. Choose **Play Game**. Tap a team name for the 32-team grid or cycle with the arrows. Selecting the other side's team swaps sides. Confirm both lineups and uniform previews. The five receiver numbers match the pass buttons.
 2. Tap **Kick Off**, check the matchup and weather, then tap **Take the Field**. The first snap starts the clock. Regulation has four 2:30 quarters. Each half has three timeouts and a two-minute warning. The opponent receives the second-half kickoff.
-3. Open **Clock / Plan** to call timeout, hurry up, spike, kneel or choose to play a two-point conversion after a touchdown. The default extra point is automatic. On fourth down, punt or attempt a field goal from the opponent’s 45 or closer. The kick button shows distance and estimated success.
+3. Use the buttons above the play cards to call **Timeout**, toggle **Hurry Up**, **Spike**, or **Kneel** in one tap. **Field Goal** shows the distance and estimated success rate. Tap it to kick on any down from anywhere on the field. **Punt** is available on fourth down. Tap **After TD** to switch between an automatic extra point and a two-point try.
 4. Watch opponent possessions unfold over 4–8 seconds. Incompletions stop the runoff. A live user snap finishes at zero. Opponents need enough time to finish a play. Select **Next Drive** after playback. **Quit Game** preserves a separate Quick Play drive.
 
 ## On-field animations

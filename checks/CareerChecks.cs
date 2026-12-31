@@ -58,7 +58,7 @@ static class CareerChecks
                 case Phase.Playbook:
                     game.TickMatch(4);
                     if (game.State==Phase.Result) break;
-                    if (game.CanKick) game.Kick();
+                    if (game.CanKick && game.Drive.Down==4 && game.Drive.Spot>=55) game.Kick();
                     else game.Select(snaps%PlayPicker.Count);
                     break;
                 case Phase.Ready:
